@@ -40,7 +40,7 @@ next-env.d.ts
 
 .env
 
-/media
+
 
 # Playwright
 node_modules/
@@ -48,3 +48,6 @@ node_modules/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Content database and uploaded photos (backed up separately)
+/data

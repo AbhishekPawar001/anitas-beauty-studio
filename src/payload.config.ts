@@ -1,34 +1,61 @@
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
 import { buildConfig } from 'payload'
-import { fileURLToPath } from 'url'
 import sharp from 'sharp'
+import { fileURLToPath } from 'url'
 
-import { Users } from './collections/Users'
+import { Bookings } from './collections/Bookings'
+import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
+import { Offers } from './collections/Offers'
+import { Pages } from './collections/Pages'
+import { Services } from './collections/Services'
+import { Users } from './collections/Users'
+import { Settings } from './globals/Settings'
+import { migrations } from './migrations'
 
-const filename = fileURLToPath(import.meta.url)
-const dirname = path.dirname(filename)
+const dirname = path.dirname(fileURLToPath(import.meta.url))
+
+const adminOrigins = (process.env.ADMIN_ORIGINS || 'http://localhost:8096')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+
+if (!process.env.PAYLOAD_SECRET || process.env.PAYLOAD_SECRET.length < 32) {
+  throw new Error('PAYLOAD_SECRET must be set to a long random value (see .env.example).')
+}
 
 export default buildConfig({
   admin: {
     user: Users.slug,
-    importMap: {
-      baseDir: path.resolve(dirname),
+    importMap: { baseDir: path.resolve(dirname) },
+    meta: {
+      titleSuffix: " · Anita's admin",
+      icons: [{ rel: 'icon', type: 'image/svg+xml', url: '/assets/favicon/favicon.svg' }],
     },
+    dateFormat: 'd MMM yyyy, h:mm a',
   },
-  collections: [Users, Media],
-  editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || '',
-  typescript: {
-    outputFile: path.resolve(dirname, 'payload-types.ts'),
-  },
+  collections: [Pages, Categories, Services, Offers, Bookings, Media, Users],
+  globals: [Settings],
+  secret: process.env.PAYLOAD_SECRET,
+  // The admin login cookie is only accepted from these addresses.
+  csrf: adminOrigins,
+  graphQL: { disable: true },
+  telemetry: false,
+  typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: sqliteAdapter({
-    client: {
-      url: process.env.DATABASE_URL || '',
-    },
+    client: { url: process.env.DATABASE_URL || 'file:./data/content.db' },
+    // Schema changes only ever happen through migrations in src/migrations (never auto-push),
+    // and the production server applies any pending ones when it starts.
+    push: false,
+    migrationDir: path.resolve(dirname, 'migrations'),
+    prodMigrations: migrations,
   }),
   sharp,
-  plugins: [],
+  upload: { limits: { fileSize: 15_000_000 } },
+  // Runs scheduled publishing ("publish this page on Friday 9 AM") once a minute.
+  jobs: {
+    autoRun: [{ cron: '* * * * *', queue: 'default', limit: 10 }],
+    shouldAutoRun: () => process.env.NODE_ENV === 'production',
+  },
 })

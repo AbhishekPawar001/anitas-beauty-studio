@@ -67,35 +67,61 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    users: User;
+    pages: Page;
+    categories: Category;
+    services: Service;
+    offers: Offer;
+    bookings: Booking;
     media: Media;
+    users: User;
     'payload-kv': PayloadKv;
+    'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    categories: {
+      services: 'services';
+    };
+  };
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
+    categories: CategoriesSelect<false> | CategoriesSelect<true>;
+    services: ServicesSelect<false> | ServicesSelect<true>;
+    offers: OffersSelect<false> | OffersSelect<true>;
+    bookings: BookingsSelect<false> | BookingsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
+    'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
   };
   db: {
-    defaultIDType: string;
+    defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    settings: Setting;
+  };
+  globalsSelect: {
+    settings: SettingsSelect<false> | SettingsSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
   };
   user: User;
   jobs: {
-    tasks: unknown;
+    tasks: {
+      schedulePublish: TaskSchedulePublish;
+      inline: {
+        input: unknown;
+        output: unknown;
+      };
+    };
     workflows: unknown;
   };
 }
@@ -118,11 +144,759 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * Each page is a stack of sections. Open a page, edit any section, drag sections to reorder them, then press Publish.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  /**
+   * Shown in the browser tab, on Google and in WhatsApp link previews.
+   */
+  title: string;
+  /**
+   * One or two sentences for Google results and WhatsApp link previews.
+   */
+  description?: string | null;
+  layout?:
+    | (
+        | {
+            /**
+             * Shown as "Home / …". Leave empty to hide.
+             */
+            crumb?: string | null;
+            heading: string;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pageHero';
+          }
+        | {
+            eyebrow?: string | null;
+            /**
+             * Put *stars* around words to show them in the accent colour, e.g. "Unhurried beauty, *at our studio*".
+             */
+            heading: string;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            chips?:
+              | {
+                  icon:
+                    | 'shield'
+                    | 'check'
+                    | 'clock'
+                    | 'person'
+                    | 'kit'
+                    | 'bottle'
+                    | 'sparkle'
+                    | 'home'
+                    | 'list'
+                    | 'heart'
+                    | 'star'
+                    | 'leaf'
+                    | 'gift'
+                    | 'phone';
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            buttons?:
+              | {
+                  label: string;
+                  /**
+                   * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+                   */
+                  link: string;
+                  style: 'primary' | 'ghost';
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * Write {services} for the live count of services, {categories} for categories.
+             */
+            facts?:
+              | {
+                  value: string;
+                  label: string;
+                  id?: string | null;
+                }[]
+              | null;
+            image: number | Media;
+            priceCard?: {
+              /**
+               * Leave empty to hide the card.
+               */
+              title?: string | null;
+              items?:
+                | {
+                    service: number | Service;
+                    /**
+                     * Second column = Facial, Wax or Rica.
+                     */
+                    col: '1' | '2';
+                    id?: string | null;
+                  }[]
+                | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            source?: ('manual' | 'offers') | null;
+            /**
+             * e.g. "First visit offer:"
+             */
+            title?: string | null;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            text?: string | null;
+            smallPrint?: string | null;
+            /**
+             * Leave the label empty to hide the button.
+             */
+            button?: {
+              label?: string | null;
+              /**
+               * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+               */
+              link?: string | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'offerBand';
+          }
+        | {
+            items?:
+              | {
+                  title: string;
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'promise';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            /**
+             * Write {categories} and {services} for the live counts. Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            /**
+             * Leave the label empty to hide the button.
+             */
+            button?: {
+              label?: string | null;
+              /**
+               * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+               */
+              link?: string | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'categoryGrid';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            showTabs?: boolean | null;
+            items?:
+              | {
+                  service: number | Service;
+                  /**
+                   * Second column = Facial, Wax or Rica.
+                   */
+                  col: '1' | '2';
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'quickPicks';
+          }
+        | {
+            eyebrow?: string | null;
+            heading?: string | null;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            /**
+             * Leave the label empty to hide the button.
+             */
+            button?: {
+              label?: string | null;
+              /**
+               * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+               */
+              link?: string | null;
+            };
+            tinted?: boolean | null;
+            /**
+             * Each card shows the service photo, name, price and an "Add to cart" button.
+             */
+            items?:
+              | {
+                  service: number | Service;
+                  /**
+                   * Second column = Facial, Wax or Rica.
+                   */
+                  col: '1' | '2';
+                  id?: string | null;
+                }[]
+              | null;
+            customCard?: {
+              show?: boolean | null;
+              label?: string | null;
+              title?: string | null;
+              text?: string | null;
+              buttonLabel?: string | null;
+              /**
+               * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+               */
+              buttonLink?: string | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'packageCards';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            items?:
+              | {
+                  icon:
+                    | 'shield'
+                    | 'check'
+                    | 'clock'
+                    | 'person'
+                    | 'kit'
+                    | 'bottle'
+                    | 'sparkle'
+                    | 'home'
+                    | 'list'
+                    | 'heart'
+                    | 'star'
+                    | 'leaf'
+                    | 'gift'
+                    | 'phone';
+                  title: string;
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'features';
+          }
+        | {
+            dark?: boolean | null;
+            image: number | Media;
+            eyebrow?: string | null;
+            heading: string;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            points?:
+              | {
+                  text: string;
+                  id?: string | null;
+                }[]
+              | null;
+            buttons?:
+              | {
+                  label: string;
+                  /**
+                   * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+                   */
+                  link: string;
+                  style: 'primary' | 'ghost';
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'splitBand';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            cards?:
+              | {
+                  image: number | Media;
+                  title: string;
+                  text?: string | null;
+                  points?:
+                    | {
+                        text: string;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'visitCards';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            steps?:
+              | {
+                  title: string;
+                  text?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'steps';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            /**
+             * Leave the label empty to hide the button.
+             */
+            button?: {
+              label?: string | null;
+              /**
+               * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+               */
+              link?: string | null;
+            };
+            images?:
+              | {
+                  image: number | Media;
+                  shape: 'normal' | 'wide' | 'tall';
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            eyebrow?: string | null;
+            heading: string;
+            /**
+             * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            lede?: string | null;
+            openFirst?: boolean | null;
+            items?:
+              | {
+                  question: string;
+                  /**
+                   * Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+                   */
+                  answer: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'faq';
+          }
+        | {
+            cards?:
+              | {
+                  dark?: boolean | null;
+                  eyebrow?: string | null;
+                  heading: string;
+                  text?: string | null;
+                  buttonLabel?: string | null;
+                  /**
+                   * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+                   */
+                  buttonLink?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'ctaCards';
+          }
+        | {
+            /**
+             * The list itself comes from Menu & prices. Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            note?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'priceList';
+          }
+        | {
+            summaryTitle?: string | null;
+            searchPlaceholder?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'builder';
+          }
+        | {
+            heading: string;
+            emptyHeading?: string | null;
+            emptyText?: string | null;
+            /**
+             * The reply promise from Studio details is added after this.
+             */
+            confirmText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'checkout';
+          }
+        | {
+            detailsTitle?: string | null;
+            formTitle?: string | null;
+            formHint?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'contact';
+          }
+        | {
+            eyebrow?: string | null;
+            heading?: string | null;
+            /**
+             * Leave a blank line between paragraphs. Formatting: **bold**, *italic*, [link text](/contact). Live values: {price:CODE} (codes are listed on each service), {fee} travel fee, {freeAbove} free-travel amount.
+             */
+            body: string;
+            /**
+             * Leave the label empty to hide the button.
+             */
+            button?: {
+              label?: string | null;
+              /**
+               * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+               */
+              link?: string | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'textSection';
+          }
+      )[]
+    | null;
+  /**
+   * "home" is the home page; "about" would be anitasbeautystudio.in/about. Lowercase letters, numbers and dashes.
+   */
+  slug: string;
+  /**
+   * Optional. Without one, the image from Studio details is used.
+   */
+  shareImage?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Upload JPG, PNG or WebP photos. They are resized and compressed for you.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  /**
+   * What the photo shows, for blind visitors and Google, e.g. "Bridal eye makeup being applied". Leave empty for purely decorative photos.
+   */
+  alt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+  sizes?: {
+    thumb?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    large?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    og?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+  };
+}
+/**
+ * Every row of the price list. Drag rows to reorder. Facials, threading and waxing have two prices per row (e.g. Normal and Rica).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  _order?: string | null;
+  /**
+   * For two-column categories just the row, e.g. "Full Arms". The cart shows the full name, e.g. "Full Arms Wax (Rica)".
+   */
+  name: string;
+  category: number | Category;
+  /**
+   * In two-column categories: the first column (Clean-up, Threading, Normal).
+   */
+  price?: number | null;
+  /**
+   * Only for two-column categories (Facial, Wax, Rica). Leave empty if not offered.
+   */
+  price2?: number | null;
+  startingPrice?: boolean | null;
+  /**
+   * Shown on cards. Without one, the category photo is used.
+   */
+  image?: (number | null) | Media;
+  hidden?: boolean | null;
+  /**
+   * Set automatically when the service is created; never changes.
+   */
+  code?: string | null;
+  /**
+   * Write one of these in any page text to show this price live, e.g. "Bridal makeup from {price:makeup-bridal-makeup}".
+   */
+  priceCodes?: string | null;
+  label?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Treatment families on the price list. Drag the handle at the left of a row to change their order on the website.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories".
+ */
+export interface Category {
+  id: number;
+  _order?: string | null;
+  name: string;
+  blurb: string;
+  image: number | Media;
+  /**
+   * Only for categories priced in two columns, like Clean-up / Facial or Normal / Rica. Leave empty when every service has one price.
+   */
+  columns?:
+    | {
+        label: string;
+        /**
+         * Set automatically; never changes.
+         */
+        code?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * {item} is the row and {col} the column. "{item} Wax ({col})" gives "Full Arms Wax (Rica)".
+   */
+  nameFormat?: string | null;
+  services?: {
+    docs?: (number | Service)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  hidden?: boolean | null;
+  /**
+   * Set automatically when the category is created, and never changes. Used in service codes.
+   */
+  code?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Discounts the cart applies by itself. Order of use: combos and buy-one-get-one first, then each service gets its single best service discount, then the best whole-booking discount on what is left.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "offers".
+ */
+export interface Offer {
+  id: number;
+  /**
+   * Shown to customers in the cart and the WhatsApp message, e.g. "Monsoon glow: 20% off facials".
+   */
+  title: string;
+  kind: 'items' | 'cart' | 'combo' | 'bundle';
+  /**
+   * Both prices of a two-column row are discounted.
+   */
+  services?: (number | Service)[] | null;
+  /**
+   * Every service in these categories.
+   */
+  categories?: (number | Category)[] | null;
+  /**
+   * The combo applies when the booking has all of these.
+   */
+  comboItems?:
+    | {
+        service: number | Service;
+        /**
+         * Second column = Facial, Wax or Rica.
+         */
+        col: '1' | '2';
+        id?: string | null;
+      }[]
+    | null;
+  buyServices?: (number | Service)[] | null;
+  buyCategories?: (number | Category)[] | null;
+  /**
+   * Use 100% for "free".
+   */
+  getItems?:
+    | {
+        service: number | Service;
+        /**
+         * Second column = Facial, Wax or Rica.
+         */
+        col: '1' | '2';
+        id?: string | null;
+      }[]
+    | null;
+  discountType: 'percent' | 'amount' | 'fixed';
+  /**
+   * 20 means 20% or ₹20.
+   */
+  value: number;
+  /**
+   * Optional cap.
+   */
+  maxDiscount?: number | null;
+  /**
+   * Services total before discounts.
+   */
+  minSubtotal?: number | null;
+  where: 'both' | 'studio' | 'home';
+  /**
+   * The customer ticks "This is my first visit" in the cart. The inbox flags phone numbers that booked before.
+   */
+  firstVisitOnly?: boolean | null;
+  /**
+   * Short, e.g. "20% OFF". Leave empty for an automatic badge.
+   */
+  badge?: string | null;
+  showInBanner?: boolean | null;
+  bannerText?: string | null;
+  bannerSmallPrint?: string | null;
+  bannerButtonLabel?: string | null;
+  /**
+   * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+   */
+  bannerButtonLink?: string | null;
+  active?: boolean | null;
+  /**
+   * Optional.
+   */
+  startsAt?: string | null;
+  /**
+   * Optional.
+   */
+  endsAt?: string | null;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Every booking request and message sent from the website. The customer also sends it to you on WhatsApp; this is your record. Update the status as you go.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bookings".
+ */
+export interface Booking {
+  id: number;
+  ref?: string | null;
+  type: 'booking' | 'message';
+  name?: string | null;
+  phone?: string | null;
+  message?: string | null;
+  when?: string | null;
+  date?: string | null;
+  time?: string | null;
+  where?: ('studio' | 'home') | null;
+  payment?: ('online' | 'later') | null;
+  address?: string | null;
+  items?:
+    | {
+        name?: string | null;
+        price?: number | null;
+        discount?: number | null;
+        from?: boolean | null;
+        line?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  subtotal?: number | null;
+  discount?: number | null;
+  fee?: number | null;
+  total?: number | null;
+  hasFrom?: boolean | null;
+  offers?: string | null;
+  notes?: string | null;
+  status: 'new' | 'confirmed' | 'completed' | 'cancelled' | 'spam';
+  firstVisit?: boolean | null;
+  bookedBefore?: boolean | null;
+  staffNotes?: string | null;
+  /**
+   * Anonymised; used only to block spam.
+   */
+  clientId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
-  id: string;
+  id: number;
+  name: string;
+  /**
+   * Both roles can change everything on the website. Only the owner can add or remove admin users. The first account is always the owner.
+   */
+  role: 'owner' | 'subadmin';
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -145,29 +919,10 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
- */
-export interface Media {
-  id: string;
-  alt: string;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: string;
+  id: number;
   key: string;
   data:
     | {
@@ -181,23 +936,135 @@ export interface PayloadKv {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs".
+ */
+export interface PayloadJob {
+  id: number;
+  /**
+   * Input data provided to the job
+   */
+  input?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  taskStatus?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  completedAt?: string | null;
+  totalTried?: number | null;
+  /**
+   * If hasError is true this job will not be retried
+   */
+  hasError?: boolean | null;
+  /**
+   * If hasError is true, this is the error that caused it
+   */
+  error?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Task execution log
+   */
+  log?:
+    | {
+        executedAt: string;
+        completedAt: string;
+        taskSlug: 'inline' | 'schedulePublish';
+        taskID: string;
+        input?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        output?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        state: 'failed' | 'succeeded';
+        error?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  taskSlug?: ('inline' | 'schedulePublish') | null;
+  queue?: string | null;
+  waitUntil?: string | null;
+  processing?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: string;
+  id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: string | User;
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'categories';
+        value: number | Category;
+      } | null)
+    | ({
+        relationTo: 'services';
+        value: number | Service;
+      } | null)
+    | ({
+        relationTo: 'offers';
+        value: number | Offer;
+      } | null)
+    | ({
+        relationTo: 'bookings';
+        value: number | Booking;
       } | null)
     | ({
         relationTo: 'media';
-        value: string | Media;
+        value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
       } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   updatedAt: string;
   createdAt: string;
@@ -207,10 +1074,10 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: string;
+  id: number;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   key?: string | null;
   value?:
@@ -230,7 +1097,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: string;
+  id: number;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -238,9 +1105,546 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  layout?:
+    | T
+    | {
+        pageHero?:
+          | T
+          | {
+              crumb?: T;
+              heading?: T;
+              lede?: T;
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              lede?: T;
+              chips?:
+                | T
+                | {
+                    icon?: T;
+                    text?: T;
+                    id?: T;
+                  };
+              buttons?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                    style?: T;
+                    id?: T;
+                  };
+              facts?:
+                | T
+                | {
+                    value?: T;
+                    label?: T;
+                    id?: T;
+                  };
+              image?: T;
+              priceCard?:
+                | T
+                | {
+                    title?: T;
+                    items?:
+                      | T
+                      | {
+                          service?: T;
+                          col?: T;
+                          id?: T;
+                        };
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        offerBand?:
+          | T
+          | {
+              source?: T;
+              title?: T;
+              text?: T;
+              smallPrint?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        promise?:
+          | T
+          | {
+              items?:
+                | T
+                | {
+                    title?: T;
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        categoryGrid?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              lede?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        quickPicks?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              showTabs?: T;
+              items?:
+                | T
+                | {
+                    service?: T;
+                    col?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        packageCards?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              lede?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                  };
+              tinted?: T;
+              items?:
+                | T
+                | {
+                    service?: T;
+                    col?: T;
+                    id?: T;
+                  };
+              customCard?:
+                | T
+                | {
+                    show?: T;
+                    label?: T;
+                    title?: T;
+                    text?: T;
+                    buttonLabel?: T;
+                    buttonLink?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        features?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              lede?: T;
+              items?:
+                | T
+                | {
+                    icon?: T;
+                    title?: T;
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        splitBand?:
+          | T
+          | {
+              dark?: T;
+              image?: T;
+              eyebrow?: T;
+              heading?: T;
+              lede?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              buttons?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                    style?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        visitCards?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              cards?:
+                | T
+                | {
+                    image?: T;
+                    title?: T;
+                    text?: T;
+                    points?:
+                      | T
+                      | {
+                          text?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        steps?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              steps?:
+                | T
+                | {
+                    title?: T;
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        gallery?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                  };
+              images?:
+                | T
+                | {
+                    image?: T;
+                    shape?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        faq?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              lede?: T;
+              openFirst?: T;
+              items?:
+                | T
+                | {
+                    question?: T;
+                    answer?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        ctaCards?:
+          | T
+          | {
+              cards?:
+                | T
+                | {
+                    dark?: T;
+                    eyebrow?: T;
+                    heading?: T;
+                    text?: T;
+                    buttonLabel?: T;
+                    buttonLink?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        priceList?:
+          | T
+          | {
+              note?: T;
+              id?: T;
+              blockName?: T;
+            };
+        builder?:
+          | T
+          | {
+              summaryTitle?: T;
+              searchPlaceholder?: T;
+              id?: T;
+              blockName?: T;
+            };
+        checkout?:
+          | T
+          | {
+              heading?: T;
+              emptyHeading?: T;
+              emptyText?: T;
+              confirmText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        contact?:
+          | T
+          | {
+              detailsTitle?: T;
+              formTitle?: T;
+              formHint?: T;
+              id?: T;
+              blockName?: T;
+            };
+        textSection?:
+          | T
+          | {
+              eyebrow?: T;
+              heading?: T;
+              body?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    link?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+      };
+  slug?: T;
+  shareImage?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "categories_select".
+ */
+export interface CategoriesSelect<T extends boolean = true> {
+  _order?: T;
+  name?: T;
+  blurb?: T;
+  image?: T;
+  columns?:
+    | T
+    | {
+        label?: T;
+        code?: T;
+        id?: T;
+      };
+  nameFormat?: T;
+  services?: T;
+  hidden?: T;
+  code?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services_select".
+ */
+export interface ServicesSelect<T extends boolean = true> {
+  _order?: T;
+  name?: T;
+  category?: T;
+  price?: T;
+  price2?: T;
+  startingPrice?: T;
+  image?: T;
+  hidden?: T;
+  code?: T;
+  priceCodes?: T;
+  label?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "offers_select".
+ */
+export interface OffersSelect<T extends boolean = true> {
+  title?: T;
+  kind?: T;
+  services?: T;
+  categories?: T;
+  comboItems?:
+    | T
+    | {
+        service?: T;
+        col?: T;
+        id?: T;
+      };
+  buyServices?: T;
+  buyCategories?: T;
+  getItems?:
+    | T
+    | {
+        service?: T;
+        col?: T;
+        id?: T;
+      };
+  discountType?: T;
+  value?: T;
+  maxDiscount?: T;
+  minSubtotal?: T;
+  where?: T;
+  firstVisitOnly?: T;
+  badge?: T;
+  showInBanner?: T;
+  bannerText?: T;
+  bannerSmallPrint?: T;
+  bannerButtonLabel?: T;
+  bannerButtonLink?: T;
+  active?: T;
+  startsAt?: T;
+  endsAt?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bookings_select".
+ */
+export interface BookingsSelect<T extends boolean = true> {
+  ref?: T;
+  type?: T;
+  name?: T;
+  phone?: T;
+  message?: T;
+  when?: T;
+  date?: T;
+  time?: T;
+  where?: T;
+  payment?: T;
+  address?: T;
+  items?:
+    | T
+    | {
+        name?: T;
+        price?: T;
+        discount?: T;
+        from?: T;
+        line?: T;
+        id?: T;
+      };
+  subtotal?: T;
+  discount?: T;
+  fee?: T;
+  total?: T;
+  hasFrom?: T;
+  offers?: T;
+  notes?: T;
+  status?: T;
+  firstVisit?: T;
+  bookedBefore?: T;
+  staffNotes?: T;
+  clientId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media_select".
+ */
+export interface MediaSelect<T extends boolean = true> {
+  alt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+  sizes?:
+    | T
+    | {
+        thumb?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        card?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        large?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        og?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -261,29 +1665,42 @@ export interface UsersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media_select".
- */
-export interface MediaSelect<T extends boolean = true> {
-  alt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
   key?: T;
   data?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs_select".
+ */
+export interface PayloadJobsSelect<T extends boolean = true> {
+  input?: T;
+  taskStatus?: T;
+  completedAt?: T;
+  totalTried?: T;
+  hasError?: T;
+  error?: T;
+  log?:
+    | T
+    | {
+        executedAt?: T;
+        completedAt?: T;
+        taskSlug?: T;
+        taskID?: T;
+        input?: T;
+        output?: T;
+        state?: T;
+        error?: T;
+        id?: T;
+      };
+  taskSlug?: T;
+  queue?: T;
+  waitUntil?: T;
+  processing?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -319,6 +1736,165 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings".
+ */
+export interface Setting {
+  id: number;
+  studioName: string;
+  /**
+   * Country code and number, digits only, e.g. 919891670644.
+   */
+  whatsapp: string;
+  /**
+   * e.g. +91 98916 70644
+   */
+  phoneDisplay: string;
+  address: string;
+  mapsLink?: string | null;
+  hours: string;
+  /**
+   * Shown after a booking is placed.
+   */
+  replyPromise?: string | null;
+  homeVisitFee: number;
+  /**
+   * Booking total after discounts.
+   */
+  homeVisitFreeAbove: number;
+  homeVisitHours?: string | null;
+  homeVisitArea?: string | null;
+  slots?:
+    | {
+        /**
+         * 24-hour time, e.g. 09:00 or 16:30
+         */
+        time: string;
+        id?: string | null;
+      }[]
+    | null;
+  noticeHours: number;
+  bookingDays: number;
+  nav?:
+    | {
+        label: string;
+        /**
+         * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+         */
+        link: string;
+        id?: string | null;
+      }[]
+    | null;
+  bookButton?: {
+    label?: string | null;
+    /**
+     * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+     */
+    link?: string | null;
+  };
+  footerBlurb?: string | null;
+  footerLinks?:
+    | {
+        label: string;
+        /**
+         * A page such as /services, /packages#makeup-bridal-makeup or /contact, or a full https:// link.
+         */
+        link: string;
+        id?: string | null;
+      }[]
+    | null;
+  footerHours?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Leave the link empty to show plain text.
+   */
+  socialLinks?:
+    | {
+        label: string;
+        link?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Used for pages without their own short description.
+   */
+  defaultDescription?: string | null;
+  /**
+   * Shown when a page is shared on WhatsApp. Square, at least 600×600. Without one, the logo is used.
+   */
+  shareImage?: (number | null) | Media;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "settings_select".
+ */
+export interface SettingsSelect<T extends boolean = true> {
+  studioName?: T;
+  whatsapp?: T;
+  phoneDisplay?: T;
+  address?: T;
+  mapsLink?: T;
+  hours?: T;
+  replyPromise?: T;
+  homeVisitFee?: T;
+  homeVisitFreeAbove?: T;
+  homeVisitHours?: T;
+  homeVisitArea?: T;
+  slots?:
+    | T
+    | {
+        time?: T;
+        id?: T;
+      };
+  noticeHours?: T;
+  bookingDays?: T;
+  nav?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        id?: T;
+      };
+  bookButton?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+      };
+  footerBlurb?: T;
+  footerLinks?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        id?: T;
+      };
+  footerHours?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  socialLinks?:
+    | T
+    | {
+        label?: T;
+        link?: T;
+        id?: T;
+      };
+  defaultDescription?: T;
+  shareImage?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -326,6 +1902,26 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSchedulePublish".
+ */
+export interface TaskSchedulePublish {
+  input: {
+    type?: ('publish' | 'unpublish') | null;
+    locale?: string | null;
+    doc?: {
+      relationTo: 'pages';
+      value: number | Page;
+    } | null;
+    global?: string | null;
+    user?: {
+      relationTo: 'users';
+      value: number | User;
+    } | null;
+  };
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
