@@ -166,11 +166,26 @@ NSSM 2.24-101 is a pre-release build, and it works better on Windows 10/11 than 
 
 ### Step 4: Get the code and install packages
 
+The code is in the private GitHub repository **github.com/AbhishekPawar001/anitas-beauty-studio**
+(branch `master`). To get access, the owner adds your GitHub account under the repository's
+**Settings → Collaborators → Add people**.
+
+```powershell
+git clone https://github.com/AbhishekPawar001/anitas-beauty-studio.git E:\anitas-beauty-studio\app
+cd E:\anitas-beauty-studio\app
+```
+
+Without GitHub access, clone from the handover package instead:
+
 ```powershell
 git clone D:\handover\repo.bundle E:\anitas-beauty-studio\app
 cd E:\anitas-beauty-studio\app
-git remote remove origin          # the bundle was only for transport
+git remote set-url origin https://github.com/AbhishekPawar001/anitas-beauty-studio.git   # later pushes go to GitHub
+```
 
+Then, in either case:
+
+```powershell
 $env:Path = "E:\anitas-beauty-studio\runtime\node;$env:Path"   # do this in every new PowerShell window
 npm ci
 ```
