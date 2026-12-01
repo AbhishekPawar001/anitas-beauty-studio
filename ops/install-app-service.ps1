@@ -21,12 +21,21 @@ try {
         Copy-Item 'C:\Users\user\Downloads\nssm-2.24-101-g897c7ad\nssm-2.24-101-g897c7ad\win64\nssm.exe' $nssm
     }
     $node = "$root\runtime\node\node.exe"
-    foreach ($p in $nssm, $node, "$app\.next\BUILD_ID", "$app\.env") { if (-not (Test-Path $p)) { throw "Missing $p" } }
+    foreach ($p in $nssm, $node, "$app\.env") { if (-not (Test-Path $p)) { throw "Missing $p" } }
 
     if (Get-Service $svc -ErrorAction SilentlyContinue) {
         & $nssm stop $svc | Out-Null
         & $nssm remove $svc confirm | Out-Null
     }
+
+    # A newer build waiting in .next-staging (see ops/deploy.ps1) goes live now; the old one is kept as .next-previous.
+    if (Test-Path "$app\.next-staging\BUILD_ID") {
+        if (Test-Path "$app\.next-previous") { Remove-Item -Recurse -Force "$app\.next-previous" }
+        if (Test-Path "$app\.next") { Rename-Item "$app\.next" '.next-previous' }
+        Rename-Item "$app\.next-staging" '.next'
+        Write-Output 'Deployed the build from .next-staging (previous build kept in .next-previous)'
+    }
+    if (-not (Test-Path "$app\.next\BUILD_ID")) { throw "Missing $app\.next\BUILD_ID (run npm run build first)" }
 
     # Free the port if a test server (not a service) is still using it.
     Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
@@ -60,6 +69,15 @@ try {
         Write-Output "Service account: $account"
     } else {
         Write-Output 'Service account: LocalSystem'
+    }
+
+    # Let the Windows user who runs this installer start/stop this one service without elevation,
+    # so ops/deploy.ps1 can roll out new builds. (RP = start, WP = stop, LC = query, RC = read.)
+    $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $sddl = ((sc.exe sdshow $svc) -join '').Trim()
+    if ($sddl -match '^D:' -and $sddl -notmatch [regex]::Escape($userSid)) {
+        sc.exe sdset $svc ($sddl -replace '^D:', "D:(A;;RPWPLCRC;;;$userSid)") | Out-Null
+        Write-Output "Granted start/stop of $svc to $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)"
     }
 
     & $nssm start $svc | Out-Null

@@ -897,6 +897,12 @@ export interface User {
    * Both roles can change everything on the website. Only the owner can add or remove admin users. The first account is always the owner.
    */
   role: 'owner' | 'subadmin';
+  /**
+   * Needed to sign in from outside the studio laptop. Set it up, or reset it for a new phone, on the studio laptop at http://localhost:8096/two-step/setup
+   */
+  twoStepEnabled?: boolean | null;
+  twoStepSecret?: string | null;
+  twoStepPending?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1645,6 +1651,9 @@ export interface MediaSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  twoStepEnabled?: T;
+  twoStepSecret?: T;
+  twoStepPending?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

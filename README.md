@@ -11,8 +11,29 @@ It runs on this PC as the Windows service `AnitasStudioApp` on `127.0.0.1:8096`.
 | Address | What |
 |---|---|
 | `https://anitasbeautystudio.in` | Public website. `/admin` and the private API return 404 here |
-| `https://admin.anitasbeautystudio.in/admin` | Admin. Cloudflare Access sends a one-time code to the allowed email address(es) first |
-| `http://localhost:8096/admin` | Admin, from this PC only |
+| `https://admin.anitasbeautystudio.in/admin` | Admin from anywhere: password, then a 6-digit code from Google Authenticator (2-step login) |
+| `http://localhost:8096/admin` | Admin, from this PC only (no code needed) |
+| `http://localhost:8096/two-step/setup` | Set up or reset 2-step login. Only works on this PC |
+
+## 2-step login
+
+For requests through Cloudflare to the admin hostname, `src/proxy.ts` refuses every admin page and API call unless the request carries two cookies:
+- `payload-token`, the normal password login.
+- `abs-2step`, issued by `/two-step/verify` after a correct authenticator code. It is HMAC-bound to that user and login session, and valid for 12 hours.
+
+More rules:
+- Authenticator secrets are AES-GCM encrypted in hidden user fields.
+- Codes can't be replayed.
+- 5 wrong codes lock the account for 15 minutes.
+- Password reset, first-user and setup pages return 404 from outside.
+- `src/lib/twoStep.ts` has the helpers. `npm run payload -- run src/seed/test-two-step.ts` (with `TEST_BASE`) runs the 26-step end-to-end check.
+
+## Deploying code changes
+
+```
+$env:NEXT_DIST_DIR='.next-staging'; npm run build    # build next to the live one
+powershell -File ops\deploy.ps1                        # stop, swap, start, health check, auto-rollback
+```
 
 ## Where things are
 

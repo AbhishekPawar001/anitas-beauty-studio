@@ -51,3 +51,5 @@ node_modules/
 
 # Content database and uploaded photos (backed up separately)
 /data
+/.next-staging/
+/.next-previous/

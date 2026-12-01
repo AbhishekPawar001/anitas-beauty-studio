@@ -7,6 +7,9 @@ const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
 const nextConfig: NextConfig = {
+  // New builds go to .next-staging (NEXT_DIST_DIR) while the service keeps serving .next;
+  // ops/deploy.ps1 swaps them over.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
   // Links shared from the old static site (e.g. /services.html) keep working.
   async redirects() {
