@@ -329,6 +329,19 @@ Use a phone on mobile data, not the same Wi-Fi:
 - [ ] Change a word in the admin and press **Publish**; it appears on the public site within seconds.
 - [ ] Place a test booking: it appears under **Inbox → Bookings & messages**. Delete it afterwards.
 
+### Step 13: Turn on monitoring
+
+Do this once the site works from the internet; before that, the monitor would only report problems.
+**(Administrator)**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\install-monitor-task.ps1
+```
+
+If `.env` came from the old PC, it already contains the healthchecks.io ping URL and alerts work
+straight away. Otherwise add `-PingUrl https://hc-ping.com/...`. See
+[Monitoring and alerts](#monitoring-and-alerts).
+
 ## 5. Cloudflare: complete configuration
 
 Everything below is on **dash.cloudflare.com**, in the account that holds the domain, on the **Free**
@@ -455,9 +468,11 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
 
 1. **Before moving day:** set up the new PC completely (steps 2–10) with an earlier package, and test it locally.
    Do **not** start its tunnel yet.
-2. **Old PC, Administrator:** stop the website, so no new bookings or edits arrive:
+2. **Old PC, Administrator:** stop the website, so no new bookings or edits arrive. Switch off the old
+   PC's monitor first, otherwise it restarts the website within 5 minutes:
 
    ```powershell
+   schtasks /Change /TN "Anitas website monitor" /DISABLE
    sc.exe stop AnitasStudioApp
    ```
 
@@ -496,7 +511,11 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
    & $n stop AnitasBeautySalonWeb; & $n remove AnitasBeautySalonWeb confirm   # old static website (standby since 1 Dec 2026)
    & $n stop NetFailoverWatchdog;  & $n remove NetFailoverWatchdog confirm    # only if present
    schtasks /Delete /TN "Anitas nightly backup" /F                             # the old PC's backup task
+   schtasks /Delete /TN "Anitas website monitor" /F                            # the old PC's monitor
    ```
+
+   Then install the monitor on the new PC (step 13). The healthchecks.io check is the same one, so its
+   alerts simply continue.
 
    Then delete `C:\ProgramData\cloudflared\anitas-token` on the old PC.
 
@@ -547,6 +566,8 @@ The tunnel service **CloudflaredAnitas** needs Administrator to stop or start.
 | `app.out.log` | App messages: start-up, new bookings ("New booking AB-123456 …"), 2-step events |
 | `app.err.log` | Errors |
 | `tunnel.log` | The tunnel connector |
+| `monitor.log` | Website monitor: changes of state, repairs, hourly OK |
+| `backup.log` | One line per backup: OK or FAILED |
 | `install-*.log` | Output of the install scripts |
 
 Files rotate at 10 MB.
@@ -647,6 +668,51 @@ To check a database copy before restoring it, run this in the app folder:
   locked, bookings and admin saves fail.
 - Direct edits skip validation, version history and the instant site refresh. Make changes in the admin.
 
+### Monitoring and alerts
+
+**On the PC.** The scheduled task **"Anitas website monitor"** runs `ops\monitor.ps1` every 5 minutes
+as SYSTEM. It checks:
+- that the website and tunnel services are running;
+- that the website answers on the PC;
+- that the public site and the admin login answer through Cloudflare, the way visitors reach them;
+- that the last backup succeeded within 26 hours;
+- that C: and E: have at least 2 GB free.
+
+It also repairs simple problems itself:
+- starts a stopped service;
+- restarts the website if it has stopped answering on two checks in a row, at most once every 15 minutes.
+
+Every change of state, every repair and an hourly OK line go to `E:\anitas-beauty-studio\logs\monitor.log`.
+
+**Alerts: healthchecks.io.** After each run the monitor reports to a free healthchecks.io check, using
+the ping URL in `.env` under `HEALTHCHECK_URL`:
+- **All fine:** an ordinary report.
+- **Problem found:** a "fail" report listing the problems. healthchecks.io emails at once.
+- **No report for 15 minutes** (the check runs every 5 minutes, with 10 minutes' grace): the PC is
+  off, asleep or offline, or the power is out. healthchecks.io emails then too, which a script on the
+  PC itself could never do.
+- When things recover, it sends an "up" email.
+
+Alerts go to the email address of the healthchecks.io account. Under **Integrations** you can add
+more channels, such as more email addresses or Telegram.
+
+**Setting up the healthchecks.io check** (once; free account at <https://healthchecks.io>):
+1. Sign up and confirm the email.
+2. **Add Check**, then name it "Anita's website".
+3. **Change Schedule…**: Simple, **Period 5 minutes**, **Grace Time 10 minutes**, then **Save**.
+4. Copy the check's ping URL (`https://hc-ping.com/…`).
+5. **(Administrator)** `powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\install-monitor-task.ps1 -PingUrl https://hc-ping.com/…`
+   The installer saves the URL in `.env`, creates the task, runs one check, and prints the result.
+
+**Maintenance.** Before stopping the website on purpose, create the file
+`E:\anitas-beauty-studio\logs\maintenance.flag`, and delete it afterwards. While it exists (for at most
+2 hours) the monitor doesn't restart anything and reports "maintenance". `ops\deploy.ps1` does this
+automatically. For a longer stop, disable the task instead:
+`schtasks /Change /TN "Anitas website monitor" /DISABLE`, and later `/ENABLE`.
+
+**Run a check by hand:** `powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\monitor.ps1`.
+Add `-NoRepair` to only check, without repairing.
+
 ### Undoing a bad code deploy by hand
 
 1. `sc.exe stop AnitasStudioApp`.
@@ -685,6 +751,8 @@ To check a database copy before restoring it, run this in the app folder:
 
 | Symptom | Likely cause and fix |
 |---|---|
+| healthchecks.io email: check is **down** with problems listed | The email (and `logs\monitor.log`) names the failing check: service stopped, website not answering, public site or admin unreachable, backup old or failed, low disk. The monitor has usually already tried a repair; fix the rest using the rows below |
+| healthchecks.io email: check is **down** with no reports | The PC stopped reporting: it is off, asleep or offline, or the power is out. Turn it on, or reconnect it. Both services start by themselves, and an "up" email follows within about 5 minutes |
 | Cloudflare **502 Bad Gateway** | The route uses `https://` instead of `http://` (5.4), or the AnitasStudioApp service is stopped (`sc.exe query AnitasStudioApp`; see `logs\app.err.log`) |
 | Cloudflare **1033** or another tunnel error page | The connector isn't running or can't reach Cloudflare. Check the CloudflaredAnitas service and `logs\tunnel.log`, and that the PC is online and awake. If the PC has two internet connections, see `ops\optional\` |
 | Site works on mobile data but not on the studio Wi-Fi | The router's DNS has cached an old answer. Wait up to an hour, or restart the router |
@@ -733,6 +801,8 @@ To check a database copy before restoring it, run this in the app folder:
 | `deploy.ps1` | Put a new build live, with automatic rollback | No, after the installer has run once |
 | `backup.ps1` | Nightly backup: database, photos, `.env`, plus a OneDrive zip (see section 8) | No |
 | `install-backup-task.ps1` | Schedule `backup.ps1` daily at 02:30 | Yes, once |
+| `monitor.ps1` | Health checks, simple repairs, and the report to healthchecks.io | No; the task runs it as SYSTEM |
+| `install-monitor-task.ps1` | Run `monitor.ps1` every 5 minutes. `-PingUrl` sets the alert URL | Yes, once |
 | `db-snapshot.ps1` | Consistent copy of the database | No |
 | `db-check.cjs` | Integrity check and row counts of a database copy | No |
 | `export-handover.ps1` | Package code, database, photos and, optionally, `.env` | No |
@@ -803,6 +873,7 @@ npm run payload -- run src/seed/test-two-step.ts
 - **Old links** such as `/services.html` redirect permanently to the new addresses. Carts saved by the
   old site (browser storage key `anita_cart_v2`) carry over.
 - **Backups:** automatic nightly backups to E: and OneDrive since 1 Dec 2026 (section 8).
+- **Monitoring:** a 5-minute watchdog with simple self-repair, and email alerts through healthchecks.io, since 1 Dec 2026 (section 8).
 - **Still to do:**
   - live preview beside the editor in the admin;
   - real photos of the studio, to replace the stock photos.
