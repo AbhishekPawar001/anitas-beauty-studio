@@ -70,5 +70,7 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*', '/api', '/api/:path*', '/two-step', '/two-step/:path*'],
+  // Every request except build assets and static files, so the admin hostname's copy of the website
+  // also gets "noindex" (search engines should only list anitasbeautystudio.in).
+  matcher: ['/((?!_next/static|_next/image|assets/|favicon.ico).*)'],
 }

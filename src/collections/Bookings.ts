@@ -1,5 +1,6 @@
 import type { CollectionConfig, Field } from 'payload'
 import { loggedIn } from '../access'
+import { submitBooking, submitMessage } from '../endpoints/inbox'
 
 const ro = (field: Field): Field => ({ ...field, admin: { ...(field as any).admin, readOnly: true } }) as Field
 
@@ -19,6 +20,7 @@ export const Bookings: CollectionConfig = {
   },
   defaultSort: '-createdAt',
   access: { read: loggedIn, create: () => false, update: loggedIn, delete: loggedIn },
+  endpoints: [submitBooking, submitMessage],
   fields: [
     {
       type: 'row',
