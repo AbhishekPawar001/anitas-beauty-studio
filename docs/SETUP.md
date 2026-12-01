@@ -6,6 +6,10 @@ configuration that puts it on the internet. It assumes no prior knowledge of the
 
 Last checked against the running system: **1 December 2026**.
 
+> **Moving to a new PC right now?** The old PC is already stopped and the site is offline until the
+> new PC is connected. Go straight to
+> [section 6, "Where the move stands"](#where-the-move-stands-1-december-2026-1128-pm-india-time).
+
 **Contents**
 
 1. [How it works](#1-how-it-works)
@@ -472,6 +476,93 @@ Under **Security → Security rules** (older dashboards: **Security → WAF**), 
 
 The aim is that no booking is lost, and the two PCs never serve the site at the same time.
 
+### Where the move stands (1 December 2026, 11:28 PM India time)
+
+**Already done on the old PC (the owner's laptop).** Nothing was deleted; everything was only stopped
+and switched off:
+
+| Item | State |
+|---|---|
+| `AnitasStudioApp` (the website) | Stopped, start type **Disabled** |
+| `AnitasBeautySalonWeb` (old static site, standby) | Stopped, start type **Disabled** |
+| `CloudflaredAnitas` (tunnel connector) | Stopped, start type **Disabled**, not removed. Its token is still in `C:\ProgramData\cloudflared\anitas-token` |
+| Task "Anitas website monitor" | Disabled |
+| Task "Anitas nightly backup" | Disabled |
+
+So steps 2 and 4 of the procedure below are done.
+
+- **The data on the old PC is final.** No booking or edit can arrive there any more.
+- **The public site is offline.** No PC is connected to the tunnel, so `anitasbeautystudio.in` and the
+  admin show **Cloudflare error 530** until the new PC's connector is running (remaining step 3).
+- **Code:** GitHub `master` has everything, up to and including commit **70f0344**. That commit added
+  live preview, the scheduled-publishing refresh and the dashboard panel (section 7). It changed no
+  packages and no database tables.
+
+**Remaining steps, in order:**
+
+1. **Old PC:** make the final package. This is step 3 below; it works with the website stopped. Copy
+   it to the new PC privately, for example to `D:\handover-final\`.
+2. **New PC:** set it up, or bring it up to date.
+   - **Not set up yet:** do steps 2–10 of [section 4](#4-setting-up-the-new-pc-step-by-step) with the
+     final package. Cloning from GitHub (step 4) already gives you the latest code.
+   - **Already set up from an earlier package:** get the latest code, put the final data in place, and
+     deploy. **(Administrator)**:
+
+     ```powershell
+     cd E:\anitas-beauty-studio\app
+     $env:Path = "E:\anitas-beauty-studio\runtime\node;$env:Path"
+     git pull origin master
+     git log --oneline -1                  # 70f0344 or newer
+     sc.exe stop AnitasStudioApp
+     Copy-Item 'D:\handover-final\data\content.db' 'data\content.db' -Force
+     robocopy 'D:\handover-final\data\media' 'data\media' /E
+     robocopy 'D:\handover-final\data\brand' 'data\brand' /E
+     npm ci                                # only needed if package-lock.json changed
+     npm run migrate                       # "No migrations to run" is expected
+     $env:NEXT_DIST_DIR = '.next-staging'; npm run build; Remove-Item Env:NEXT_DIST_DIR
+     powershell -ExecutionPolicy Bypass -File ops\deploy.ps1     # expect "OK: new build is live"
+     ```
+
+     `deploy.ps1` works with the service already stopped; it starts it with the new build.
+3. **New PC, Administrator:** install the tunnel connector ([5.4](#54-the-tunnel-anitas-salon),
+   Option A). The site comes back online as soon as it connects.
+4. **Check:**
+   - In the Cloudflare dashboard, the tunnel is **Healthy** and lists **only the new PC** as a
+     connector.
+   - Run the [step 12](#step-12-check-from-the-internet) checks.
+   - Run the [new-feature checks](#checks-for-the-december-2026-admin-features) below.
+5. **New PC, Administrator:** turn on backups ([step 10b](#step-10b-turn-on-nightly-backups)) and
+   monitoring ([step 13](#step-13-turn-on-monitoring)). The healthchecks.io check has reported "down"
+   since the old PC stopped. When the new PC's monitor sends its first report, an "up" email follows.
+6. **Old PC, later:** cleanup (step 8 below) is optional. Leaving everything there disabled is also
+   safe.
+
+   **Never set `CloudflaredAnitas` on the old PC back to Automatic or start it** while the new PC
+   serves the site. Cloudflare would split visitors between the two PCs (see 5.4).
+
+#### Checks for the December 2026 admin features
+
+These features were tested on a copy of the database, but never on a running production PC. Check
+them once on the new PC:
+
+- [ ] `https://anitasbeautystudio.in/preview` shows **Not found** (by design).
+- [ ] The admin dashboard starts with the welcome panel: new bookings, scheduled changes and shortcuts.
+  The login page shows the studio logo.
+- [ ] Open **Website → Pages → Home**: the page appears beside the editor.
+  - Add a word to the heading. Within a few seconds the preview shows it, under the bar "Preview of
+    your changes", while the public site still doesn't.
+  - Then use **Revert to published** (next to "Status: Changed" at the top) to undo it.
+- [ ] **Scheduled publishing.** Its start-to-finish timing has not been confirmed yet.
+  - Make a small change to a page, click the arrow next to **Publish → Schedule**, and pick a time
+    2–3 minutes ahead.
+  - The dashboard lists it under **Scheduled**.
+  - Within about a minute of that time, the change is on the public site.
+  - Undo it afterwards: edit the word back and **Publish**.
+  - If it takes up to 5 minutes, the refresh call isn't working; see `logs\app.err.log` and
+    `hooks\revalidate.ts`. The page still updates on its own within 5 minutes.
+
+### The procedure
+
 1. **Before moving day:** set up the new PC completely (steps 2–10) with an earlier package, and test it locally.
    Do **not** start its tunnel yet.
 2. **Old PC, Administrator:** stop the website, so no new bookings or edits arrive. Switch off the old
@@ -510,7 +601,10 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
 
 6. **New PC:** install the tunnel connector (5.4, Option A).
 7. In the Cloudflare dashboard, check that the tunnel is **Healthy** with only the new PC listed, then run the step 12 checks.
-8. **Old PC, Administrator**, when everything works: remove the old website services.
+8. **Old PC, Administrator**, when everything works: remove the old website services. On the owner's
+   laptop these are already stopped and disabled, so this step is optional cleanup. Remove the
+   tunnel connector too, if step 4 only stopped it:
+   `E:\anitas-beauty-studio\runtime\nssm.exe remove CloudflaredAnitas confirm`.
 
    ```powershell
    $n = 'E:\anitas-beauty-studio\runtime\nssm.exe'
