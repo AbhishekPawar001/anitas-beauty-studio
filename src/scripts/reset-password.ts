@@ -20,6 +20,7 @@ if (!docs.length) {
   process.exit(1)
 }
 await payload.update({ collection: 'users', id: docs[0].id, data: { password } as any, overrideAccess: true })
-await payload.unlock({ collection: 'users', data: { email }, overrideAccess: true })
+// (Payload's type asks for a password here too, but unlocking only uses the email.)
+await payload.unlock({ collection: 'users', data: { email } as any, overrideAccess: true })
 console.log(`Password changed and lockout cleared for ${email}. 2-step login is unchanged.`)
 process.exit(0)
