@@ -7,8 +7,8 @@ import { hostOf, isLocalRequest, TFA_COOKIE, tfaValid, TOKEN_COOKIE, viaCloudfla
    - admin.anitasbeautystudio.in through Cloudflare: the admin login page. Once signed in, every admin
      page and API call also needs the 2-step cookie from /two-step/verify (password + phone code).
      Password-reset, first-user and setup pages don't exist there.
-   - Every other hostname (anitasbeautystudio.in, www): no admin at all (404). The only API calls
-     allowed are reading photos and sending a booking or message. */
+   - Every other hostname (anitasbeautystudio.in, www): no admin and no previews at all (404). The
+     only API calls allowed are reading photos and logo files, and sending a booking or message. */
 
 const ADMIN_HOSTS = new Set(
   (process.env.ADMIN_ORIGINS || 'https://admin.anitasbeautystudio.in')
@@ -44,12 +44,13 @@ export function proxy(req: NextRequest) {
   const isAdmin = startsWith(pathname, '/admin')
   const isApi = startsWith(pathname, '/api')
   const isTwoStep = startsWith(pathname, '/two-step')
+  const isPreview = startsWith(pathname, '/preview')
 
   if (isLocalRequest(h)) return NextResponse.next()
 
   const remoteAdmin = ADMIN_HOSTS.has(hostOf(h)) && viaCloudflare(h)
   if (!remoteAdmin) {
-    if (isAdmin || isTwoStep) return notFound()
+    if (isAdmin || isTwoStep || isPreview) return notFound()
     if (isApi && !PUBLIC_API.some((r) => r.methods.includes(req.method) && r.path.test(pathname))) return notFound()
     return NextResponse.next()
   }
@@ -61,7 +62,7 @@ export function proxy(req: NextRequest) {
   const exempt = isTwoStep || NO_CODE_NEEDED.some((r) => r.methods.includes(req.method) && r.path.test(pathname))
   if ((token || authHeader) && !exempt && (authHeader || !tfaValid(req.cookies.get(TFA_COOKIE)?.value, token))) {
     // Admin-host requests always reach us over HTTPS through Cloudflare.
-    if (isAdmin && req.method === 'GET') return NextResponse.redirect(`https://${hostOf(h)}/two-step`, 307)
+    if ((isAdmin || isPreview) && req.method === 'GET') return NextResponse.redirect(`https://${hostOf(h)}/two-step`, 307)
     return NextResponse.json({ errors: [{ message: '2-step verification required' }] }, { status: 401 })
   }
 

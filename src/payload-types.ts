@@ -153,7 +153,7 @@ export interface UserAuthOperations {
   };
 }
 /**
- * Each page is a stack of sections. Open a page, edit any section, drag sections to reorder them, then press Publish.
+ * Each page is a stack of sections. Open a page, edit any section, drag sections to reorder them, then press Publish. The preview beside the editor shows your changes as you type; visitors only see them after Publish. To publish later, use the arrow next to Publish.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".

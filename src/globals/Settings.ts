@@ -2,6 +2,7 @@ import type { GlobalConfig } from 'payload'
 import { anyone, loggedIn } from '../access'
 import { LINK_HELP } from '../fields'
 import { afterChangeRefresh } from '../hooks/revalidate'
+import { livePreviewOf } from '../lib/preview'
 
 const linkRow = [
   {
@@ -17,7 +18,7 @@ const linkRow = [
 export const Settings: GlobalConfig = {
   slug: 'settings',
   label: 'Studio details',
-  admin: { group: 'Website' },
+  admin: { group: 'Website', livePreview: livePreviewOf('home') },
   versions: { max: 25 },
   access: { read: anyone, update: loggedIn },
   fields: [

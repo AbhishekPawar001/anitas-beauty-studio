@@ -1,6 +1,7 @@
 import { APIError, type GlobalConfig } from 'payload'
 import { anyone, loggedIn } from '../access'
 import { afterChangeRefresh } from '../hooks/revalidate'
+import { livePreviewOf } from '../lib/preview'
 
 /** Website → Logo & icons. Empty fields fall back to the original files in public\assets. */
 export const Branding: GlobalConfig = {
@@ -10,6 +11,7 @@ export const Branding: GlobalConfig = {
     group: 'Website',
     description:
       'The logo in the header and footer, and the small icon shown in browser tabs and on phone home screens. Leave a field empty to use the original design.',
+    livePreview: livePreviewOf('home'),
   },
   versions: { max: 15 },
   access: { read: anyone, update: loggedIn },

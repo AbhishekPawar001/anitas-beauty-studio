@@ -2,11 +2,15 @@ import { APIError, type CollectionConfig } from 'payload'
 import { loggedIn, publishedOrLoggedIn } from '../access'
 import { pageBlocks } from '../blocks'
 import { afterChangeRefresh, afterDeleteRefresh } from '../hooks/revalidate'
+import { pagesLivePreview, previewButtonURL } from '../lib/preview'
 
 /** Pages the booking flow depends on. They can be edited freely but not deleted or moved. */
 export const CORE_PAGES = ['home', 'services', 'packages', 'build', 'cart', 'contact']
 
 export const pagePath = (slug: string) => (slug === 'home' ? '/' : `/${slug}`)
+
+/** Addresses the website itself uses; a page with one of these names could never be opened. */
+const RESERVED_SLUGS = ['admin', 'api', 'assets', 'preview', 'two-step']
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
@@ -16,10 +20,12 @@ export const Pages: CollectionConfig = {
     defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
     group: 'Website',
     description:
-      'Each page is a stack of sections. Open a page, edit any section, drag sections to reorder them, then press Publish.',
+      'Each page is a stack of sections. Open a page, edit any section, drag sections to reorder them, then press Publish. The preview beside the editor shows your changes as you type; visitors only see them after Publish. To publish later, use the arrow next to Publish.',
+    livePreview: pagesLivePreview,
+    preview: (doc, { req }) => previewButtonURL(doc as { id?: number }, req),
   },
   versions: {
-    drafts: { autosave: { interval: 1500 }, schedulePublish: true },
+    drafts: { autosave: { interval: 800 }, schedulePublish: true },
     maxPerDoc: 40,
   },
   access: { read: publishedOrLoggedIn, create: loggedIn, update: loggedIn, delete: loggedIn },
@@ -54,8 +60,11 @@ export const Pages: CollectionConfig = {
         position: 'sidebar',
         description: '"home" is the home page; "about" would be anitasbeautystudio.in/about. Lowercase letters, numbers and dashes.',
       },
-      validate: (value: string | null | undefined) =>
-        typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) ? true : 'Use lowercase letters, numbers and dashes only.',
+      validate: (value: string | null | undefined) => {
+        if (typeof value !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) return 'Use lowercase letters, numbers and dashes only.'
+        if (RESERVED_SLUGS.includes(value)) return `"${value}" is used by the website itself. Choose another web address.`
+        return true
+      },
     },
     {
       name: 'shareImage',

@@ -221,7 +221,8 @@ notepad .env     # paste the printed value after PAYLOAD_SECRET=
 | `PAYLOAD_SECRET` | 64 random hex characters | Signs admin logins and encrypts the phone-code secrets. **Never change it on a running site.** Changing it signs everyone out and breaks every user's phone codes |
 | `ADMIN_ORIGINS` | `https://admin.anitasbeautystudio.in,http://localhost:8096,http://127.0.0.1:8096` | Addresses allowed to use the admin login. The non-local hostname in this list is the admin hostname that the security filter (`src/proxy.ts`) allows from the internet |
 | `PUBLIC_HOSTS` | `anitasbeautystudio.in,www.anitasbeautystudio.in` | For reference only; the code doesn't read it. Every hostname that isn't the admin hostname is treated as public |
-| `SITE_URL` | `https://anitasbeautystudio.in` | Used for absolute links in link previews (WhatsApp, Facebook) |
+| `SITE_URL` | `https://anitasbeautystudio.in` | Used for absolute links in link previews (WhatsApp, Facebook), and for "Open the website" on the admin dashboard |
+| `INTERNAL_URL` | Leave it out (default `http://127.0.0.1:8096`) | Optional. Where the running website can be reached on this PC; scheduled publishing uses it to refresh the site. Set it only if the website runs on a different port |
 
 ### Step 6: Put the data in place
 
@@ -539,6 +540,27 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
 | **Inbox → Bookings & messages** | Every booking and contact message from the website. Set the status (New, Confirmed, Completed, Cancelled, Spam) and add private notes. The "booked before" flag marks phone numbers seen earlier |
 | **Settings → Admin users** | Owner and sub-admins. Both can edit everything; only an owner can add or remove users |
 
+**Dashboard.** The first admin screen starts with a panel showing:
+- the number of new bookings and messages;
+- pages with changes that aren't published yet;
+- upcoming scheduled publishes;
+- shortcuts to the screens used most.
+
+**Live preview.** Opening a page shows the page itself beside the editor, and it updates about a
+second after you stop typing. Changes are autosaved as a draft; visitors see them only after
+**Publish**. The bar at the top of the preview says whether you're looking at unpublished changes.
+The toolbar above the preview switches between phone, tablet and laptop sizes. The **Preview** button
+(next to Publish) opens the same preview in a new tab.
+
+Services, categories, offers, Studio details and Logo & icons have the same preview through the
+toggle at the top of the edit screen. It points at the page where the change shows. These have no
+drafts: their preview updates after **Save**, and Save makes the change live straight away.
+
+**Scheduled publishing.** On a page, click the arrow next to **Publish**, choose **Schedule**, and pick
+a date and time (India time). The change goes live within about a minute of that time, as long as the
+website is running then. If the PC was off, it goes live a few minutes after the website starts
+again. The dashboard lists what is scheduled.
+
 **How discounts combine** (`src/lib/pricing.ts`):
 1. Combos and buy-one-get-one are applied first.
 2. Each remaining service then gets its single best service or category discount.
@@ -582,7 +604,8 @@ Files rotate at 10 MB.
 ### Content changes
 
 Content changes never need a rebuild. Edit in the admin and **Publish**; the site refreshes within a
-second.
+second. A scheduled publish goes live within about a minute of its time: the website runs scheduled
+jobs once a minute and then refreshes the site through `POST /api/refresh-website` (section 9).
 
 If someone changes the database directly, bypassing the admin, the site notices within 5 minutes. Don't
 change it directly while the site runs (see Backups below).
@@ -732,10 +755,14 @@ Add `-NoRepair` to only check, without repairing.
 - **Nothing on the PC is reachable from the internet directly.** The app listens on 127.0.0.1 only, and
   Cloudflare reaches it through the outbound tunnel. No router ports or firewall rules are needed.
 - **Hostname rules** in `src/proxy.ts`:
-  - On public hostnames, `/admin`, `/two-step` and the API return 404. Only photos, logo/icon files
-    and the two form endpoints are allowed.
+  - On public hostnames, `/admin`, `/two-step`, `/preview` and the API return 404. Only photos,
+    logo/icon files and the two form endpoints are allowed.
   - The admin and API answer only on the admin hostname, when the request came through Cloudflare (it
     carries Cloudflare's `cf-connecting-ip` header), or for requests from the PC itself.
+- **Preview** (`/preview`) shows unpublished drafts, so it only answers signed-in admin users. From the
+  internet it also needs the 2-step code, like the rest of the admin.
+- **`POST /api/refresh-website`** (used by scheduled publishing) only answers requests from the PC
+  itself that carry a key derived from `PAYLOAD_SECRET`. Everything else gets 404.
 - **2-step login** for every admin request from the internet:
   - After the password, the code page issues a cookie tied to that login session, valid for 12 hours.
   - Without it, admin pages redirect to the code page and API calls get 401.
@@ -765,6 +792,8 @@ Add `-NoRepair` to only check, without repairing.
 | Cloudflare **1033** or another tunnel error page | The connector isn't running or can't reach Cloudflare. Check the CloudflaredAnitas service and `logs\tunnel.log`, and that the PC is online and awake. If the PC has two internet connections, see `ops\optional\` |
 | Site works on mobile data but not on the studio Wi-Fi | The router's DNS has cached an old answer. Wait up to an hour, or restart the router |
 | Admin edit doesn't show on the site | It was saved as a **draft** (autosave). Press **Publish**. Also check you're viewing the right address |
+| Live preview panel says "Not found" or stays blank | The admin login has expired. Reload the admin page and sign in again (from outside, with the 6-digit code too) |
+| A scheduled publish didn't go live | The website must be running at that time; it catches up within a minute of starting. Check the dashboard's **Scheduled** list, the page's **Versions**, and `logs\app.err.log` |
 | `anitasbeautystudio.in/admin` says Not found | By design. Use `https://admin.anitasbeautystudio.in/admin`, or `http://localhost:8096/admin` on the PC |
 | 6-digit code always "not right" | The phone's clock is off: turn on automatic time on the phone and the PC. Also check you're using the "Anita's admin" entry in the app |
 | "Too many wrong codes" | Wait 15 minutes, or reset 2-step login on the PC (`/two-step/setup`) |
@@ -848,7 +877,11 @@ npm run payload -- run src/seed/test-two-step.ts
 | `components\RenderBlocks.tsx` | Draws every section on the website (same HTML and classes as the original static site) |
 | `components\Checkout.tsx`, `Builder.tsx`, `QuickPicks.tsx`, `ContactBlock.tsx` | Cart, build-your-own, quick picks, contact form |
 | `app\(frontend)\` | Public pages, `site.css` (the site's stylesheet), `extra.css` |
-| `app\(payload)\` | Admin panel and REST API (generated by Payload; don't edit by hand) |
+| `app\(frontend)\preview\` | The admin's live preview of a page (drafts included; signed-in users only) |
+| `app\(payload)\` | Admin panel and REST API (generated by Payload; don't edit by hand, except `custom.scss`: the admin's own styles) |
+| `components\admin\` | Admin dashboard panel (`Welcome.tsx`), and the studio logo and icon in the admin (`Graphics.tsx`) |
+| `components\Chrome.tsx`, `LivePreviewListener.tsx` | Header and footer around a page; the preview's link to the editor |
+| `lib\preview.ts` | Which page the live preview shows for each kind of content |
 | `app\(auth)\two-step\` | 2-step login pages |
 | `lib\menu.ts` | Builds the bookable price lines. Line IDs look like `wax-full-legs-rica`; carts and `{price:…}` use them |
 | `lib\pricing.ts` | Price and discount engine |
@@ -856,7 +889,7 @@ npm run payload -- run src/seed/test-two-step.ts
 | `lib\format.tsx` | Text formatting and live values |
 | `endpoints\inbox.ts` | `POST /api/bookings/submit` and `/message` |
 | `proxy.ts` | Hostname and 2-step access rules |
-| `hooks\revalidate.ts` | Refreshes the public site after admin changes |
+| `hooks\revalidate.ts` | Refreshes the public site after admin changes and scheduled publishes (`/api/refresh-website`) |
 | `migrations\` | Database schema history |
 | `seed\` | One-time import from the original static site (`seed.ts`, `verify.ts`), and the 2-step end-to-end test |
 | `scripts\reset-password.ts` | Set a new admin password and clear a lockout (section 10) |
@@ -884,6 +917,10 @@ npm run payload -- run src/seed/test-two-step.ts
   old site (browser storage key `anita_cart_v2`) carry over.
 - **Backups:** automatic nightly backups to E: and OneDrive since 1 Dec 2026 (section 8).
 - **Monitoring:** a 5-minute watchdog with simple self-repair, and email alerts through healthchecks.io, since 1 Dec 2026 (section 8).
-- **Still to do:**
-  - live preview beside the editor in the admin;
-  - real photos of the studio, to replace the stock photos.
+- **Admin polish (Dec 2026):**
+  - live preview beside the editor;
+  - the scheduled-publishing site refresh;
+  - the dashboard panel;
+  - the studio logo in the admin;
+  - the dead "Forgot password?" link hidden.
+- **Still to do:** real photos of the studio, to replace the stock photos.

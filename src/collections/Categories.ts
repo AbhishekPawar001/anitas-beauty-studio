@@ -2,6 +2,7 @@ import { APIError, type CollectionConfig } from 'payload'
 import { anyone, loggedIn } from '../access'
 import { afterChangeRefresh, afterDeleteRefresh } from '../hooks/revalidate'
 import { slugify } from '../lib/slug'
+import { livePreviewOf } from '../lib/preview'
 
 /** Treatment families on the price list (Clean-ups & Facials, Waxing, ...). */
 export const Categories: CollectionConfig = {
@@ -11,6 +12,7 @@ export const Categories: CollectionConfig = {
   versions: { maxPerDoc: 25 },
   admin: {
     useAsTitle: 'name',
+    livePreview: livePreviewOf('category'),
     defaultColumns: ['name', 'blurb', 'hidden'],
     group: 'Menu & prices',
     description: 'Treatment families on the price list. Drag the handle at the left of a row to change their order on the website.',

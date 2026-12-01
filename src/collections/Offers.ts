@@ -2,6 +2,7 @@ import type { CollectionConfig, Condition } from 'payload'
 import { loggedIn } from '../access'
 import { LINK_HELP, servicePicks } from '../fields'
 import { afterChangeRefresh, afterDeleteRefresh } from '../hooks/revalidate'
+import { livePreviewOf } from '../lib/preview'
 
 const kindIs =
   (...kinds: string[]): Condition =>
@@ -16,6 +17,7 @@ export const Offers: CollectionConfig = {
   versions: { maxPerDoc: 25 },
   admin: {
     useAsTitle: 'title',
+    livePreview: livePreviewOf('home'),
     defaultColumns: ['title', 'kind', 'active', 'startsAt', 'endsAt'],
     group: 'Menu & prices',
     description:

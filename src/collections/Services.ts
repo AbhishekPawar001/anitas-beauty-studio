@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { anyone, loggedIn } from '../access'
 import { afterChangeRefresh, afterDeleteRefresh } from '../hooks/revalidate'
 import { slugify } from '../lib/slug'
+import { livePreviewOf } from '../lib/preview'
 
 /** One row of the printed price list. Rows in two-column categories carry two prices
     (e.g. Full Arms: Normal ₹400 / Rica ₹600); each price is bookable on its own. */
@@ -12,6 +13,7 @@ export const Services: CollectionConfig = {
   versions: { maxPerDoc: 25 },
   admin: {
     useAsTitle: 'label',
+    livePreview: livePreviewOf('service'),
     defaultColumns: ['name', 'category', 'price', 'price2', 'startingPrice', 'hidden'],
     listSearchableFields: ['name', 'label'],
     group: 'Menu & prices',

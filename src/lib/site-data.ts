@@ -73,6 +73,9 @@ function toBrand(b: any): Brand {
   }
 }
 
+/** The logos and icons from Website → Logo & icons (with the original files as fallback). */
+export const loadBrand = async (payload: Payload): Promise<Brand> => toBrand(await payload.findGlobal({ slug: 'branding', depth: 1 }))
+
 export type SiteData = { settings: Settings; brand: Brand; menu: Menu; offers: OfferRule[] }
 
 const links = (arr: any): Link[] => (Array.isArray(arr) ? arr.filter((x) => x?.label && x?.link).map((x) => ({ label: x.label, link: x.link })) : [])

@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import React from 'react'
-import { SiteHeader } from '@/components/client'
+import { Chrome } from '@/components/Chrome'
 import { RenderBlocks } from '@/components/RenderBlocks'
-import { SiteFooter } from '@/components/SiteFooter'
-import { getPage, getPageSlugs, getSiteData, type SiteData } from '@/lib/content'
+import { getPage, getPageSlugs, getSiteData } from '@/lib/content'
 import { toImg } from '@/lib/menu'
 
 // Pages are pre-built and refreshed whenever something changes in the admin; every 5 minutes at
@@ -50,25 +49,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     },
     twitter: { card: 'summary' },
   }
-}
-
-function Chrome({ site, path, children }: { site: SiteData; path: string; children: React.ReactNode }) {
-  const S = site.settings
-  return (
-    <>
-      <SiteHeader
-        nav={S.nav}
-        book={S.bookButton}
-        studioName={S.studioName}
-        lineIds={site.menu.lines.map((l) => l.id)}
-        path={path}
-        logo={site.brand.logo}
-        logoDark={site.brand.logoDark}
-      />
-      {children}
-      <SiteFooter s={S} logoDark={site.brand.logoDark} />
-    </>
-  )
 }
 
 export default async function Page({ params }: Params) {
