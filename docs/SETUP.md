@@ -303,6 +303,17 @@ Also keep **Settings → Time & language → Set time automatically** on, becaus
 the correct time. Set Windows Update **active hours** so restarts happen at night. After a restart,
 both services start by themselves.
 
+### Step 10b: Turn on nightly backups
+
+Sign in to OneDrive on the PC first. Then **(Administrator)**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\install-backup-task.ps1
+powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\backup.ps1     # first backup now; expect a line starting with OK
+```
+
+Details and restoring are in [section 8](#backups-and-restore).
+
 ### Step 11: Connect the tunnel
 
 See [section 5.4](#54-the-tunnel-anitas-salon). When the PC **replaces** the old one, follow the
@@ -484,6 +495,7 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
    & $n stop AnitasStudioApp;      & $n remove AnitasStudioApp confirm
    & $n stop AnitasBeautySalonWeb; & $n remove AnitasBeautySalonWeb confirm   # old static website (standby since 1 Dec 2026)
    & $n stop NetFailoverWatchdog;  & $n remove NetFailoverWatchdog confirm    # only if present
+   schtasks /Delete /TN "Anitas nightly backup" /F                             # the old PC's backup task
    ```
 
    Then delete `C:\ProgramData\cloudflared\anitas-token` on the old PC.
@@ -581,25 +593,53 @@ The database is never changed automatically from the code (`push: false`); only 
 
 ### Backups and restore
 
-**Automatic nightly backups are not set up yet. Do this first after taking over.** Until then:
+A complete backup is **`content.db` + `data\media\` + `.env`**.
 
-- **Database snapshot** (about a second, safe while running):
-  `powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\db-snapshot.ps1`.
-  It writes `E:\Backups\anitas-beauty-studio\snapshots\content-<date>_<time>.db`.
-- **Everything** (code, database, photos): `ops\export-handover.ps1`. Add `-IncludeSecrets` to include `.env`.
-- A complete backup is **`content.db` + `data\media\` + `.env`**. Keep one copy off the PC, such as a
-  cloud drive or USB, because the C: and E: drives may be the same physical disk.
-- A simple daily schedule for the database, **(Administrator)**. It doesn't copy photos and doesn't delete old snapshots:
+**Automatic nightly backup.** The scheduled task **"Anitas nightly backup"** runs `ops\backup.ps1`
+every day at 02:30. It runs as the Windows user who installed it, even when nobody is signed in, and
+catches up after the PC was off. Each run:
 
-  ```powershell
-  schtasks /Create /TN "Anitas DB snapshot" /SC DAILY /ST 02:00 /RU SYSTEM /TR "powershell -NoProfile -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\db-snapshot.ps1"
-  ```
+| Copies | To | Kept |
+|---|---|---|
+| The database, a consistent copy made while the site runs, then integrity-checked | `E:\Backups\anitas-beauty-studio\nightly\<date>_<time>\content.db`, with `check.json` holding the row counts | Last 30 |
+| The photos. The store only grows, so any older database copy can be restored with it | `E:\Backups\anitas-beauty-studio\nightly\media\` | All |
+| `.env`, when it changes | `E:\Backups\anitas-beauty-studio\nightly\secrets\.env` | Latest |
+| **Off the PC:** a zip of the database and current photos, **without** `.env` | `OneDrive\Backups\anitas-beauty-studio\anitas-backup-<date>_<time>.zip` | Last 14 |
+
+The off-PC copy matters because C:, D: and E: may all be partitions of one physical disk.
+
+**Checking the backups:**
+- Each run adds one line to `E:\anitas-beauty-studio\logs\backup.log`, starting with **OK** or **FAILED**.
+- A failed run also leaves `E:\Backups\anitas-beauty-studio\LAST-BACKUP-FAILED.txt`. The next successful run removes it.
+- To back up now: `powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\backup.ps1`.
+
+**Installing the task on a new PC** **(Administrator, once)**, after step 8. It needs OneDrive signed
+in for the off-PC copy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File E:\anitas-beauty-studio\app\ops\install-backup-task.ps1
+```
+
+**Keep a copy of `.env` somewhere safe outside the PC**, such as a password manager. It is deliberately
+not in the OneDrive zip.
+
+**Other copies:**
+- **Database only** (about a second, safe while running): `ops\db-snapshot.ps1` writes
+  `E:\Backups\anitas-beauty-studio\snapshots\content-<date>_<time>.db`.
+- **Everything, including the code:** `ops\export-handover.ps1`. Add `-IncludeSecrets` to include `.env`.
 
 **Restoring:**
 1. `sc.exe stop AnitasStudioApp`.
 2. Rename the current `data\content.db`, for example to `content.db.bad`.
-3. Copy the backup to `data\content.db`, and copy `data\media\` from the same backup.
-4. `sc.exe start AnitasStudioApp`.
+3. Copy the chosen backup's `content.db` to `data\content.db`.
+4. Copy the photos to `data\media\`:
+   - from E:, use `nightly\media\`;
+   - from a OneDrive zip, unzip it and use its `media` folder.
+5. Only if `.env` was lost, copy `nightly\secrets\.env` to `app\.env`.
+6. `sc.exe start AnitasStudioApp`.
+
+To check a database copy before restoring it, run this in the app folder:
+`E:\anitas-beauty-studio\runtime\node\node.exe ops\db-check.cjs <file.db>`. It prints `"integrity":"ok"` and the row counts.
 
 **Viewing the database:** open a **snapshot** in *DB Browser for SQLite*
 (`winget install -e --id DBBrowserForSQLite.DBBrowserForSQLite`).
@@ -691,7 +731,10 @@ The database is never changed automatically from the code (`push: false`); only 
 | `install-app-service.ps1` | Install or reinstall the website service | Yes |
 | `install-tunnel.ps1` | Install or reinstall the tunnel connector | Yes |
 | `deploy.ps1` | Put a new build live, with automatic rollback | No, after the installer has run once |
+| `backup.ps1` | Nightly backup: database, photos, `.env`, plus a OneDrive zip (see section 8) | No |
+| `install-backup-task.ps1` | Schedule `backup.ps1` daily at 02:30 | Yes, once |
 | `db-snapshot.ps1` | Consistent copy of the database | No |
+| `db-check.cjs` | Integrity check and row counts of a database copy | No |
 | `export-handover.ps1` | Package code, database, photos and, optionally, `.env` | No |
 | `optional\install-net-failover.ps1` | Network failover watchdog | Yes |
 
@@ -759,7 +802,7 @@ npm run payload -- run src/seed/test-two-step.ts
   - The theme is the original pink/mulberry with champagne accents. The logo stays pink.
 - **Old links** such as `/services.html` redirect permanently to the new addresses. Carts saved by the
   old site (browser storage key `anita_cart_v2`) carry over.
+- **Backups:** automatic nightly backups to E: and OneDrive since 1 Dec 2026 (section 8).
 - **Still to do:**
-  - automatic nightly backups, kept off the PC;
   - live preview beside the editor in the admin;
   - real photos of the studio, to replace the stock photos.
