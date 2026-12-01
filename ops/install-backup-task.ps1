@@ -22,3 +22,28 @@ Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settin
 $t = Get-ScheduledTask -TaskName $name
 Write-Output ("Task '{0}' registered: daily at {1}, runs as {2} (whether signed in or not). OneDrive copy: {3}" -f `
     $name, $At, $t.Principal.UserId, $(if ($cloud) { $cloud } else { 'none (no OneDrive folder found)' }))
+
+# A task created from an elevated window is hidden from the user's normal (non-elevated) sessions.
+# Let this Windows user read and run it without elevation, so it can be checked and started by hand.
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$scheduler = New-Object -ComObject Schedule.Service
+$scheduler.Connect()
+$registered = $scheduler.GetFolder('\').GetTask($name)
+$dacl = $registered.GetSecurityDescriptor(4)   # 4 = access list only
+if ($dacl -notmatch [regex]::Escape($sid)) {
+    $registered.SetSecurityDescriptor(($dacl -replace '^D:(\w*)', "D:`$1(A;;FRFX;;;$sid)"), 0)
+}
+Write-Output 'Your normal (non-administrator) Windows sessions can now see and start this task.'
+
+# Run one backup now through Task Scheduler, exactly as it will run at night, and show the result.
+$log = 'E:\anitas-beauty-studio\logs\backup.log'
+$before = @(Get-Content $log -ErrorAction SilentlyContinue).Count
+Start-ScheduledTask -TaskName $name
+Write-Output 'Test run started through Task Scheduler...'
+foreach ($i in 1..90) {
+    Start-Sleep -Seconds 2
+    if ((Get-ScheduledTask -TaskName $name).State -ne 'Running' -and @(Get-Content $log -ErrorAction SilentlyContinue).Count -gt $before) { break }
+}
+$info = Get-ScheduledTaskInfo -TaskName $name
+Write-Output ("Test run finished with code {0} (0 = success). Last log line:" -f $info.LastTaskResult)
+Get-Content $log -Tail 1
