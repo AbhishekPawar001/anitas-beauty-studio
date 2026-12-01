@@ -1,21 +1,27 @@
 import type { Metadata, Viewport } from 'next'
 import React from 'react'
 import { Toast } from '@/components/client'
+import { getSiteData } from '@/lib/content'
 import './site.css'
 import './extra.css'
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL || 'https://anitasbeautystudio.in'),
-  icons: {
+// Icons come from Website → Logo & icons (falling back to the original files in public\assets).
+export async function generateMetadata(): Promise<Metadata> {
+  const { brand } = await getSiteData()
+  // The original design also has favicon.ico and an SVG icon; an uploaded icon replaces them all.
+  const original = Boolean(brand.iconSvg)
+  const icon: NonNullable<Metadata['icons']> = {
     icon: [
-      { url: '/favicon.ico', sizes: '32x32' },
-      { url: '/assets/favicon/favicon.svg', type: 'image/svg+xml' },
-      { url: '/assets/favicon/favicon-32x32.png', type: 'image/png', sizes: '32x32' },
-      { url: '/assets/favicon/favicon-16x16.png', type: 'image/png', sizes: '16x16' },
+      ...(original ? [{ url: '/favicon.ico', sizes: '32x32' }, { url: brand.iconSvg!, type: 'image/svg+xml' }] : []),
+      { url: brand.icon32, type: 'image/png', sizes: '32x32' },
     ],
-    apple: '/assets/favicon/apple-touch-icon.png',
-  },
-  manifest: '/assets/favicon/site.webmanifest',
+    apple: brand.icon180,
+  }
+  return {
+    metadataBase: new URL(process.env.SITE_URL || 'https://anitasbeautystudio.in'),
+    icons: icon,
+    manifest: '/manifest.webmanifest',
+  }
 }
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' }

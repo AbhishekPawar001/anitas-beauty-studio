@@ -8,7 +8,15 @@ export default async function NotFound() {
   const S = site.settings
   return (
     <>
-      <SiteHeader nav={S.nav} book={S.bookButton} studioName={S.studioName} lineIds={site.menu.lines.map((l) => l.id)} path="" />
+      <SiteHeader
+        nav={S.nav}
+        book={S.bookButton}
+        studioName={S.studioName}
+        lineIds={site.menu.lines.map((l) => l.id)}
+        path=""
+        logo={site.brand.logo}
+        logoDark={site.brand.logoDark}
+      />
       <main>
         <section className="page-hero">
           <div className="wrap not-found">
@@ -25,7 +33,7 @@ export default async function NotFound() {
           </div>
         </section>
       </main>
-      <SiteFooter s={S} />
+      <SiteFooter s={S} logoDark={site.brand.logoDark} />
     </>
   )
 }

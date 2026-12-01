@@ -32,7 +32,48 @@ export type Settings = {
   shareImage: Img
 }
 
-export type SiteData = { settings: Settings; menu: Menu; offers: OfferRule[] }
+/** Logo and icon addresses (Website → Logo & icons), falling back to the original files in public\assets. */
+export type Brand = {
+  logo: string
+  logoDark: string
+  iconSvg: string | null
+  icon32: string
+  icon180: string
+  icon192: string
+  icon512: string
+  /** Android home-screen icon with safe margins (the original has its own; an uploaded icon is reused). */
+  iconMaskable: string
+}
+
+const ORIGINAL_BRAND: Brand = {
+  iconMaskable: '/assets/favicon/maskable-icon-512x512.png',
+  logo: '/assets/brand/logo-horizontal.svg',
+  logoDark: '/assets/brand/logo-horizontal-dark.svg',
+  iconSvg: '/assets/favicon/favicon.svg',
+  icon32: '/assets/favicon/favicon-32x32.png',
+  icon180: '/assets/favicon/apple-touch-icon.png',
+  icon192: '/assets/favicon/android-chrome-192x192.png',
+  icon512: '/assets/favicon/android-chrome-512x512.png',
+}
+
+function toBrand(b: any): Brand {
+  const url = (f: any) => (f && typeof f === 'object' && f.url ? (f.url as string) : null)
+  const size = (f: any, name: string) => (f && typeof f === 'object' ? (f.sizes?.[name]?.url as string | undefined) ?? null : null)
+  const icon = b?.icon && typeof b.icon === 'object' ? b.icon : null
+  return {
+    logo: url(b?.logo) ?? ORIGINAL_BRAND.logo,
+    logoDark: url(b?.logoDark) ?? ORIGINAL_BRAND.logoDark,
+    // An uploaded icon replaces every original icon, including the SVG one.
+    iconSvg: icon ? null : ORIGINAL_BRAND.iconSvg,
+    icon32: size(icon, 'icon32') ?? ORIGINAL_BRAND.icon32,
+    icon180: size(icon, 'icon180') ?? ORIGINAL_BRAND.icon180,
+    icon192: size(icon, 'icon192') ?? ORIGINAL_BRAND.icon192,
+    icon512: size(icon, 'icon512') ?? ORIGINAL_BRAND.icon512,
+    iconMaskable: size(icon, 'icon512') ?? ORIGINAL_BRAND.iconMaskable,
+  }
+}
+
+export type SiteData = { settings: Settings; brand: Brand; menu: Menu; offers: OfferRule[] }
 
 const links = (arr: any): Link[] => (Array.isArray(arr) ? arr.filter((x) => x?.label && x?.link).map((x) => ({ label: x.label, link: x.link })) : [])
 
@@ -64,14 +105,15 @@ function toSettings(s: any): Settings {
 }
 
 export async function loadSiteData(payload: Payload): Promise<SiteData> {
-  const [settings, categories, services, offers] = await Promise.all([
+  const [settings, branding, categories, services, offers] = await Promise.all([
     payload.findGlobal({ slug: 'settings', depth: 1 }),
+    payload.findGlobal({ slug: 'branding', depth: 1 }),
     payload.find({ collection: 'categories', sort: '_order', limit: 0, depth: 1, pagination: false }),
     payload.find({ collection: 'services', sort: '_order', limit: 0, depth: 1, pagination: false }),
     payload.find({ collection: 'offers', where: { active: { equals: true } }, limit: 0, depth: 0, pagination: false, overrideAccess: true }),
   ])
   const menu = buildMenu(categories.docs, services.docs)
-  return { settings: toSettings(settings), menu, offers: toOfferRules(offers.docs, menu) }
+  return { settings: toSettings(settings), brand: toBrand(branding), menu, offers: toOfferRules(offers.docs, menu) }
 }
 
 /** Live values for {price:ID}, {services}, {categories}, {fee}, {freeAbove} in page text. */

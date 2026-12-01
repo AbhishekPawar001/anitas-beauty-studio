@@ -8,6 +8,7 @@
 #   repo.bundle        all committed code with full git history (clone it with: git clone repo.bundle app)
 #   data\content.db    consistent copy of the database (pages, prices, offers, bookings, admin users)
 #   data\media\        uploaded photos
+#   data\brand\        logo and icon files (Website → Logo & icons)
 #   tools\nssm.exe     the service manager used by the install scripts
 #   secrets\.env       only with -IncludeSecrets
 param([switch]$IncludeSecrets, [string]$OutRoot = 'E:\Backups\anitas-beauty-studio')
@@ -33,6 +34,7 @@ try {
 } finally { Pop-Location }
 
 Copy-Item "$app\data\media" "$out\data\media" -Recurse
+if (Test-Path "$app\data\brand") { Copy-Item "$app\data\brand" "$out\data\brand" -Recurse }
 Copy-Item "$root\runtime\nssm.exe" "$out\tools\nssm.exe"
 if ($IncludeSecrets) {
     New-Item -ItemType Directory -Force "$out\secrets" | Out-Null
@@ -45,6 +47,7 @@ Anita's Beauty Studio - handover package, created $(Get-Date -Format 'd MMM yyyy
 repo.bundle       all code and git history. Clone with:  git clone repo.bundle E:\anitas-beauty-studio\app
 data\content.db   the database (copy to E:\anitas-beauty-studio\app\data\content.db)
 data\media\       the photos   (copy to E:\anitas-beauty-studio\app\data\media\)
+data\brand\       logo & icons (copy to E:\anitas-beauty-studio\app\data\brand\)
 tools\nssm.exe    copy to E:\anitas-beauty-studio\runtime\nssm.exe
 $(if ($IncludeSecrets) { 'secrets\.env      copy to E:\anitas-beauty-studio\app\.env   KEEP PRIVATE' } else { 'No secrets included: create a new .env from .env.example (docs\SETUP.md, step 5).' })
 

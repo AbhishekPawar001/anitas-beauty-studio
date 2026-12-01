@@ -81,11 +81,16 @@ export function SiteHeader({
   studioName,
   lineIds,
   path,
+  logo,
+  logoDark,
 }: {
   nav: { label: string; link: string }[]
   book: { label: string; link: string } | null
   studioName: string
   lineIds: string[]
+  /** Logo addresses from Website → Logo & icons (light and dark backgrounds). */
+  logo: string
+  logoDark: string
   /** Current page address, e.g. "/" or "/services", so the menu marks it already in the server HTML. */
   path: string
 }) {
@@ -98,9 +103,9 @@ export function SiteHeader({
       <div className="wrap nav">
         <a className="logo" href="/" aria-label={`${studioName} home`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-light" src="/assets/brand/logo-horizontal.svg" alt="" width={133} height={40} />
+          <img className="logo-light" src={logo} alt="" width={133} height={40} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-dark" src="/assets/brand/logo-horizontal-dark.svg" alt="" width={133} height={40} />
+          <img className="logo-dark" src={logoDark} alt="" width={133} height={40} />
         </a>
         <nav aria-label="Main">
           <ul id="nav-list" className={open ? 'open' : undefined}>

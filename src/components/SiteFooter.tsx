@@ -2,13 +2,13 @@ import React from 'react'
 import type { Settings } from '@/lib/content'
 import { safeHref } from '@/lib/format'
 
-export function SiteFooter({ s }: { s: Settings }) {
+export function SiteFooter({ s, logoDark }: { s: Settings; logoDark: string }) {
   return (
     <footer id="site-footer" className="site-footer">
       <div className="wrap foot-grid">
         <div className="foot-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="foot-logo" src="/assets/brand/logo-horizontal-dark.svg" alt={s.studioName} width={173} height={52} />
+          <img className="foot-logo" src={logoDark} alt={s.studioName} width={173} height={52} />
           {s.footerBlurb && <p>{s.footerBlurb}</p>}
         </div>
         <div>

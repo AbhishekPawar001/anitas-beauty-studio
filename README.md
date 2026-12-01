@@ -48,7 +48,7 @@ powershell -File ops\deploy.ps1                        # stop, swap, start, heal
 | `src/proxy.ts` | Keeps `/admin` and the content API off the public hostnames |
 | `src/migrations` | Database schema changes. The production server applies pending ones when it starts |
 | `src/seed` | One-time import of the old static site (`seed.ts`) and a price-by-price check against it (`verify.ts`) |
-| `data/` (not in git) | `content.db` and `media/` (uploaded photos). This is what the backups copy |
+| `data/` (not in git) | `content.db`, `media/` (uploaded photos) and `brand/` (logo and icon files). This is what the backups copy |
 | `ops/` | Windows service installer |
 | `../runtime/node` | Pinned Node.js 24.23.0 used by this app (Payload needs 24.22.3 or newer) |
 

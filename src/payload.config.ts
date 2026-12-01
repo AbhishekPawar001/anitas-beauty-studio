@@ -5,12 +5,14 @@ import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
 import { Bookings } from './collections/Bookings'
+import { BrandFiles } from './collections/BrandFiles'
 import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { Offers } from './collections/Offers'
 import { Pages } from './collections/Pages'
 import { Services } from './collections/Services'
 import { Users } from './collections/Users'
+import { Branding } from './globals/Branding'
 import { Settings } from './globals/Settings'
 import { migrations } from './migrations'
 
@@ -35,8 +37,10 @@ export default buildConfig({
     },
     dateFormat: 'd MMM yyyy, h:mm a',
   },
-  collections: [Pages, Categories, Services, Offers, Bookings, Media, Users],
-  globals: [Settings],
+  collections: [Pages, Categories, Services, Offers, Bookings, Media, BrandFiles, Users],
+  globals: [Settings, Branding],
+  // Folders for organising photos in the admin (Website → Photos → Browse by folder).
+  folders: { browseByFolder: true },
   secret: process.env.PAYLOAD_SECRET,
   // The admin login cookie is only accepted from these addresses.
   csrf: adminOrigins,

@@ -3,7 +3,7 @@ import { unstable_cache } from 'next/cache'
 import { getPayload } from 'payload'
 import { loadSiteData, type SiteData } from './site-data'
 
-export { tokenValues, type Link, type Settings, type SiteData } from './site-data'
+export { tokenValues, type Brand, type Link, type Settings, type SiteData } from './site-data'
 
 /* Cached loaders for the public pages. Results live under the "cms" cache tag, which every change in
    the admin expires (src/hooks/revalidate.ts); the 5-minute fallback also picks up offers whose start
@@ -11,7 +11,7 @@ export { tokenValues, type Link, type Settings, type SiteData } from './site-dat
 
 export const getSiteData = unstable_cache(
   async (): Promise<SiteData> => loadSiteData(await getPayload({ config })),
-  ['site-data-v1'],
+  ['site-data-v2'],
   { tags: ['cms'], revalidate: 300 },
 )
 

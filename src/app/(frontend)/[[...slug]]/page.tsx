@@ -56,9 +56,17 @@ function Chrome({ site, path, children }: { site: SiteData; path: string; childr
   const S = site.settings
   return (
     <>
-      <SiteHeader nav={S.nav} book={S.bookButton} studioName={S.studioName} lineIds={site.menu.lines.map((l) => l.id)} path={path} />
+      <SiteHeader
+        nav={S.nav}
+        book={S.bookButton}
+        studioName={S.studioName}
+        lineIds={site.menu.lines.map((l) => l.id)}
+        path={path}
+        logo={site.brand.logo}
+        logoDark={site.brand.logoDark}
+      />
       {children}
-      <SiteFooter s={S} />
+      <SiteFooter s={S} logoDark={site.brand.logoDark} />
     </>
   )
 }

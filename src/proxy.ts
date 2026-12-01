@@ -25,6 +25,7 @@ const ADMIN_HOSTS = new Set(
 
 const PUBLIC_API: { methods: string[]; path: RegExp }[] = [
   { methods: ['GET'], path: /^\/api\/media\/file\/[^/]+$/ },
+  { methods: ['GET'], path: /^\/api\/brand-files\/file\/[^/]+$/ },
   { methods: ['POST'], path: /^\/api\/bookings\/(submit|message)$/ },
 ]
 

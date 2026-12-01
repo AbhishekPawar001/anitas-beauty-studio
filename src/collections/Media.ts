@@ -12,8 +12,11 @@ export const Media: CollectionConfig = {
   labels: { singular: 'Photo', plural: 'Photos' },
   admin: {
     group: 'Website',
-    description: 'Upload JPG, PNG or WebP photos. They are resized and compressed for you.',
+    description:
+      'Upload JPG, PNG or WebP photos; they are resized and compressed for you. Use folders (Home page, Categories, Makeup packages, Gallery) to keep them tidy. The logo and site icon live in Logo & icons.',
   },
+  // Folders in the admin ("Browse by folder"). Only for organising; files and links don't change.
+  folders: true,
   access: { read: anyone, create: loggedIn, update: loggedIn, delete: loggedIn },
   upload: {
     staticDir: path.resolve(process.cwd(), 'data', 'media'),

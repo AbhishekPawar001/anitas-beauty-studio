@@ -6,9 +6,10 @@
 #   1. Consistent copy of the database   -> E:\Backups\anitas-beauty-studio\nightly\<date_time>\content.db
 #      and checks it (integrity + row counts). A damaged copy is reported as FAILED.
 #   2. Photos                             -> E:\Backups\anitas-beauty-studio\nightly\media\
-#      (cumulative: photos are added, never removed, so any older database copy can be restored with it)
+#      Logo & icon files                  -> E:\Backups\anitas-beauty-studio\nightly\brand\
+#      (cumulative: files are added, never removed, so any older database copy can be restored with them)
 #   3. .env (secret key)                  -> E:\Backups\anitas-beauty-studio\nightly\secrets\.env (when it changed)
-#   4. Off-PC copy: a zip of the database + photos (NOT .env) -> OneDrive\Backups\anitas-beauty-studio\
+#   4. Off-PC copy: a zip of the database + photos + logo/icon files (NOT .env) -> OneDrive\Backups\anitas-beauty-studio\
 #      (C:, D: and E: are on the same physical disk; OneDrive protects against a disk failure or theft)
 #   5. Keeps the last $KeepDays nightly copies on E: and the last $KeepCloud zips in OneDrive.
 # Result lines go to E:\anitas-beauty-studio\logs\backup.log.
@@ -51,6 +52,12 @@ try {
     if ($LASTEXITCODE -ge 8) { throw "photo copy failed (robocopy code $LASTEXITCODE)" }
     $photosCopied = if ($LASTEXITCODE -band 1) { 'new photos copied' } else { 'no new photos' }
 
+    # 2b. Logo & icon files (data\brand), same way
+    if (Test-Path "$app\data\brand") {
+        robocopy "$app\data\brand" "$base\brand" /E /XO /R:2 /W:5 /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "logo/icon copy failed (robocopy code $LASTEXITCODE)" }
+    }
+
     # 3. Secret key, only when it changed
     $envSrc = "$app\.env"; $envDst = "$base\secrets\.env"
     if ((Test-Path $envSrc) -and (-not (Test-Path $envDst) -or (Get-FileHash $envSrc).Hash -ne (Get-FileHash $envDst).Hash)) {
@@ -62,7 +69,8 @@ try {
     if ($cloud) {
         New-Item -ItemType Directory -Force $cloud | Out-Null
         $zip = Join-Path $cloud "anitas-backup-$stamp.zip"
-        Compress-Archive -Path "$dir\content.db", "$dir\check.json", "$app\data\media" -DestinationPath $zip -CompressionLevel Optimal -Force
+        $parts = @("$dir\content.db", "$dir\check.json", "$app\data\media") + @(if (Test-Path "$app\data\brand") { "$app\data\brand" })
+        Compress-Archive -Path $parts -DestinationPath $zip -CompressionLevel Optimal -Force
         $cloudNote = "OneDrive zip {0:N1} MB" -f ((Get-Item $zip).Length / 1MB)
         Get-ChildItem $cloud -Filter 'anitas-backup-*.zip' | Sort-Object Name -Descending | Select-Object -Skip $KeepCloud | Remove-Item -Force
     }

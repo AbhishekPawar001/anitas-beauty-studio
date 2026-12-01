@@ -38,7 +38,8 @@ Owner    ──► https://admin.anitasbeautystudio.in (admin, password + phone 
              └─ service AnitasStudioApp  →  http://127.0.0.1:8096
                    Next.js 16 (public pages) + Payload CMS 3 (admin, API) in one Node.js app
                    ├─ data\content.db   SQLite database: pages, prices, offers, bookings, admin users
-                   └─ data\media\       uploaded photos
+                   ├─ data\media\       uploaded photos
+                   └─ data\brand\       logo and icon files (Website → Logo & icons)
 ```
 
 - **One app does everything.** It serves the public website and the admin panel (`/admin`), and
@@ -53,7 +54,7 @@ Owner    ──► https://admin.anitasbeautystudio.in (admin, password + phone 
 
 | Address | Serves |
 |---|---|
-| `https://anitasbeautystudio.in`, `https://www.anitasbeautystudio.in` | Public website. `/admin`, `/two-step` and the content API return 404 here. Only photos (`GET /api/media/file/*`) and the booking/message form endpoints are reachable |
+| `https://anitasbeautystudio.in`, `https://www.anitasbeautystudio.in` | Public website. `/admin`, `/two-step` and the content API return 404 here. Only photos (`GET /api/media/file/*`), logo and icon files (`GET /api/brand-files/file/*`) and the booking/message form endpoints are reachable |
 | `https://admin.anitasbeautystudio.in/admin` | Admin from anywhere: password, then a 6-digit code from Google Authenticator. India-only firewall rule. The website is also visible here, marked `noindex` |
 | `http://localhost:8096/admin` | Admin on the PC itself. No phone code needed; this is where 2-step login is set up |
 
@@ -86,7 +87,9 @@ E:\anitas-beauty-studio\
 ├─ app\                    the code (git repository)
 │  ├─ .env                 secret key and settings (never commit; keep private)
 │  ├─ data\content.db      the database
-│  ├─ data\media\          uploaded photos
+│  ├─ data\media\          uploaded photos (sorted into folders in the admin)
+│  ├─ data\brand\          logo and icon files, kept apart from photos
+│  ├─ public\assets\       the original logo and icon files, used when Logo & icons is empty
 │  ├─ docs\SETUP.md        this guide
 │  ├─ ops\                 install, deploy, snapshot and handover scripts
 │  └─ src\                 source code (section 11 lists what is where)
@@ -121,6 +124,7 @@ It prints the package folder, for example `E:\Backups\anitas-beauty-studio\hando
 | `repo.bundle` | All committed code with full git history |
 | `data\content.db` | Consistent copy of the database |
 | `data\media\` | The photos |
+| `data\brand\` | The logo and icon files |
 | `tools\nssm.exe` | NSSM |
 | `secrets\.env` | The secret key. Only with `-IncludeSecrets`; keep it private |
 
@@ -226,6 +230,7 @@ cd E:\anitas-beauty-studio\app
 New-Item -ItemType Directory -Force data | Out-Null
 Copy-Item 'D:\handover\data\content.db' 'data\content.db'
 Copy-Item 'D:\handover\data\media' 'data\media' -Recurse
+Copy-Item 'D:\handover\data\brand' 'data\brand' -Recurse
 ```
 
 > **Starting with no data instead?** Skip this step. Step 7 creates an empty database, and the
@@ -498,6 +503,7 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
    sc.exe stop AnitasStudioApp
    Copy-Item 'D:\handover-final\data\content.db' 'E:\anitas-beauty-studio\app\data\content.db' -Force
    robocopy 'D:\handover-final\data\media' 'E:\anitas-beauty-studio\app\data\media' /E
+   robocopy 'D:\handover-final\data\brand' 'E:\anitas-beauty-studio\app\data\brand' /E
    sc.exe start AnitasStudioApp
    ```
 
@@ -525,7 +531,8 @@ The aim is that no booking is lost, and the two PCs never serve the site at the 
 |---|---|
 | **Website → Pages** | The 6 pages (home, services, packages, build, cart, contact) and any new ones. Each page is a stack of **sections**: edit, add, remove or drag to reorder, then press **Publish**. **Versions** shows every published version and can restore one. A publish can also be scheduled for a later date and time. The core pages can't be deleted, and their addresses can't be changed |
 | **Website → Studio details** | WhatsApp number, phone, address, hours, home-visit fee, free-travel amount, booking time slots, notice hours, header menu, footer, link-preview image |
-| **Website → Photos** | Upload JPG, PNG or WebP. Photos are resized to WebP automatically, plus a JPEG copy for link previews. Fill in the description |
+| **Website → Photos** | Upload JPG, PNG or WebP. Photos are resized to WebP automatically, plus a JPEG copy for link previews. Fill in the description. Photos are sorted into **folders** (Home page, Categories, Makeup packages, Gallery). Use **Browse by folder**, or the Folder field on a photo. Folders only organise the admin; they don't change any link or file |
+| **Website → Logo & icons** | The logo for light backgrounds (the header), the logo for dark backgrounds (footer, dark mode), and the **site icon**: a square PNG of at least 512 × 512, from which the browser-tab icon, the phone home-screen icons and the app manifest icons are all made. An empty field uses the original file from `public\assets`. The files are listed under **Website → Logo & icon files** and stored in `data\brand\`. SVG logos are allowed and are served with a sandbox header, so any script inside them can't run |
 | **Menu & prices → Categories** | The treatment families. Drag to reorder. A category with no visible services is hidden on the site |
 | **Menu & prices → Services** | Every menu row: name, price, second-column price (two-column categories such as Normal/Rica wax), "starting price", photo, hide. Drag to reorder |
 | **Menu & prices → Offers & discounts** | Automatic discounts (no coupon codes): services/categories % or ₹ off, whole booking % or ₹ off, combo price, buy-one-get-one. Options: dates, minimum amount, studio/home only, first visit only, offer-strip banner |
@@ -614,7 +621,7 @@ The database is never changed automatically from the code (`push: false`); only 
 
 ### Backups and restore
 
-A complete backup is **`content.db` + `data\media\` + `.env`**.
+A complete backup is **`content.db` + `data\media\` + `data\brand\` + `.env`**.
 
 **Automatic nightly backup.** The scheduled task **"Anitas nightly backup"** runs `ops\backup.ps1`
 every day at 02:30. It runs as the Windows user who installed it, even when nobody is signed in, and
@@ -624,8 +631,9 @@ catches up after the PC was off. Each run:
 |---|---|---|
 | The database, a consistent copy made while the site runs, then integrity-checked | `E:\Backups\anitas-beauty-studio\nightly\<date>_<time>\content.db`, with `check.json` holding the row counts | Last 30 |
 | The photos. The store only grows, so any older database copy can be restored with it | `E:\Backups\anitas-beauty-studio\nightly\media\` | All |
+| The logo and icon files, the same way | `E:\Backups\anitas-beauty-studio\nightly\brand\` | All |
 | `.env`, when it changes | `E:\Backups\anitas-beauty-studio\nightly\secrets\.env` | Latest |
-| **Off the PC:** a zip of the database and current photos, **without** `.env` | `OneDrive\Backups\anitas-beauty-studio\anitas-backup-<date>_<time>.zip` | Last 14 |
+| **Off the PC:** a zip of the database, current photos and logo/icon files, **without** `.env` | `OneDrive\Backups\anitas-beauty-studio\anitas-backup-<date>_<time>.zip` | Last 14 |
 
 The off-PC copy matters because C:, D: and E: may all be partitions of one physical disk.
 
@@ -653,9 +661,9 @@ not in the OneDrive zip.
 1. `sc.exe stop AnitasStudioApp`.
 2. Rename the current `data\content.db`, for example to `content.db.bad`.
 3. Copy the chosen backup's `content.db` to `data\content.db`.
-4. Copy the photos to `data\media\`:
-   - from E:, use `nightly\media\`;
-   - from a OneDrive zip, unzip it and use its `media` folder.
+4. Copy the photos to `data\media\` and the logo/icon files to `data\brand\`:
+   - from E:, use `nightly\media\` and `nightly\brand\`;
+   - from a OneDrive zip, unzip it and use its `media` and `brand` folders.
 5. Only if `.env` was lost, copy `nightly\secrets\.env` to `app\.env`.
 6. `sc.exe start AnitasStudioApp`.
 
@@ -724,8 +732,8 @@ Add `-NoRepair` to only check, without repairing.
 - **Nothing on the PC is reachable from the internet directly.** The app listens on 127.0.0.1 only, and
   Cloudflare reaches it through the outbound tunnel. No router ports or firewall rules are needed.
 - **Hostname rules** in `src/proxy.ts`:
-  - On public hostnames, `/admin`, `/two-step` and the API return 404. Only photos and the two form
-    endpoints are allowed.
+  - On public hostnames, `/admin`, `/two-step` and the API return 404. Only photos, logo/icon files
+    and the two form endpoints are allowed.
   - The admin and API answer only on the admin hostname, when the request came through Cloudflare (it
     carries Cloudflare's `cf-connecting-ip` header), or for requests from the PC itself.
 - **2-step login** for every admin request from the internet:
@@ -767,6 +775,7 @@ Add `-NoRepair` to only check, without repairing.
 | `npm` or the build complains about the Node version | Run `$env:Path = "E:\anitas-beauty-studio\runtime\node;$env:Path"` in that PowerShell window first |
 | Bookings or saves fail with "database is locked" | A database viewer has the live `content.db` open. Close it; use snapshots instead |
 | Old WhatsApp link previews still showing | WhatsApp caches previews per link. New shares pick up the change, or share the link with `?v=2` added |
+| `ops\deploy.ps1` (or another script in `ops\`) disappears after it runs | Security software that judges scripts by what they do (on the original PC, **360 Total Security**) quarantines scripts that stop services and rename folders. Add `E:\anitas-beauty-studio` to that software's trusted/excluded folders, then restore the file with `git -C E:\anitas-beauty-studio\app checkout -- ops/deploy.ps1` |
 | PowerShell says scripts are disabled | Start scripts with `powershell -ExecutionPolicy Bypass -File …`, as shown in this guide |
 
 ## 11. Reference
@@ -833,8 +842,8 @@ npm run payload -- run src/seed/test-two-step.ts
 | Path | Contents |
 |---|---|
 | `payload.config.ts` | Payload configuration: database, collections, CSRF, scheduled jobs |
-| `collections\` | Pages, Categories, Services, Offers, Bookings (inbox), Media, Users |
-| `globals\Settings.ts` | Studio details |
+| `collections\` | Pages, Categories, Services, Offers, Bookings (inbox), Media (photos, with folders), BrandFiles (logo and icon files), Users |
+| `globals\Settings.ts`, `globals\Branding.ts` | Studio details; Logo & icons |
 | `blocks.ts`, `fields.ts` | Page section types and shared admin fields |
 | `components\RenderBlocks.tsx` | Draws every section on the website (same HTML and classes as the original static site) |
 | `components\Checkout.tsx`, `Builder.tsx`, `QuickPicks.tsx`, `ContactBlock.tsx` | Cart, build-your-own, quick picks, contact form |
@@ -851,6 +860,7 @@ npm run payload -- run src/seed/test-two-step.ts
 | `migrations\` | Database schema history |
 | `seed\` | One-time import from the original static site (`seed.ts`, `verify.ts`), and the 2-step end-to-end test |
 | `scripts\reset-password.ts` | Set a new admin password and clear a lockout (section 10) |
+| `scripts\setup-brand-and-folders.ts` | One-time setup, already done on 1 Dec 2026: put the original logo and icon into Logo & icons, and file the photos into folders. Safe to re-run |
 
 ## 12. Decisions and history
 
