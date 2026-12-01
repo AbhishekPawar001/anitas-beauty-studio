@@ -1,5 +1,8 @@
 # Anita's Beauty Studio: website and admin
 
+> **Setting this up on a new PC, or taking it over?** Read **[docs/SETUP.md](docs/SETUP.md)**. It covers
+> everything: installation, data, Windows services, Cloudflare, moving day, operations and troubleshooting.
+
 The public website (anitasbeautystudio.in) and its admin panel, in one app:
 
 - **Payload CMS 3**: the admin panel, login, photo uploads, drafts and version history.

@@ -17,9 +17,9 @@ Start-Transcript -Path "$logs\install-app-service.log" -Force | Out-Null
 try {
     # NSSM: use a copy kept next to the app (the original lives in Downloads).
     $nssm = "$root\runtime\nssm.exe"
-    if (-not (Test-Path $nssm)) {
-        Copy-Item 'C:\Users\user\Downloads\nssm-2.24-101-g897c7ad\nssm-2.24-101-g897c7ad\win64\nssm.exe' $nssm
-    }
+    $legacy = 'C:\Users\user\Downloads\nssm-2.24-101-g897c7ad\nssm-2.24-101-g897c7ad\win64\nssm.exe'
+    if (-not (Test-Path $nssm) -and (Test-Path $legacy)) { Copy-Item $legacy $nssm }
+    if (-not (Test-Path $nssm)) { throw "NSSM not found. Put the 64-bit nssm.exe at $nssm (see docs\SETUP.md, step 3)." }
     $node = "$root\runtime\node\node.exe"
     foreach ($p in $nssm, $node, "$app\.env") { if (-not (Test-Path $p)) { throw "Missing $p" } }
 
